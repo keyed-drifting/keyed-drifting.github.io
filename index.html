@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="description" content="Amortizing Trajectory Diffusion with Keyed Drift Fields">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Amortizing Trajectory Diffusion with Keyed Drift Fields</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@3.4.1/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" type="text/css">
+  <link rel="stylesheet" href="styles.css">
+
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@3.4.1/dist/js/bootstrap.min.js"></script>
+
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Lucida Grande', sans-serif;
+      font-size: 21px;
+    }
+    #main {
+      max-width: 1140px;
+    }
+    .text-title {
+      font-size: 3.8rem;
+      font-weight: 700;
+      margin-top: 30px;
+      margin-bottom: 10px;
+    }
+    .text-toplink {
+      color: #555;
+      font-weight: 600;
+    }
+    .text-toplink:hover {
+      color: #000;
+    }
+    .top20 { margin-top: 20px; }
+    .top10 { margin-top: 10px; }
+    .bottom10 { margin-bottom: 10px; }
+    .bottom0 { margin-bottom: 0; }
+    .modpink {
+      color: #E75480;
+      font-weight: bold;
+    }
+    ul li {
+      margin-bottom: 10px;
+      font-size: 21px;
+      list-style-type: "–  ";
+    }
+    .key-icon {
+      height: 1em;
+      vertical-align: middle;
+    }
+    .result-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 16px;
+      margin-bottom: 10px;
+    }
+    .result-table th {
+      border-bottom: 2px solid #333;
+      padding: 6px 10px;
+      text-align: center;
+      font-weight: 700;
+    }
+    .result-table td {
+      padding: 5px 10px;
+      text-align: center;
+    }
+    .result-table th:first-child,
+    .result-table td:first-child {
+      text-align: left;
+    }
+    .result-table .section-header td {
+      font-weight: 700;
+      font-style: italic;
+      text-align: center;
+      padding-top: 10px;
+      border-bottom: 1px solid #ccc;
+    }
+    .result-table .kdp-row {
+      background-color: rgba(231, 84, 128, 0.08);
+    }
+    .result-table .rule-above td {
+      border-top: 1px solid #ccc;
+    }
+    .result-table caption {
+      caption-side: bottom;
+      padding-top: 8px;
+      font-size: 14px;
+      color: #555;
+      text-align: center;
+    }
+    .tables-side-by-side {
+      display: flex;
+      gap: 30px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+    .tables-side-by-side > div {
+      flex: 1;
+      min-width: 300px;
+    }
+  </style>
+</head>
+
+<body>
+<div class="container" id="main">
+    <div class="row">
+        <div class="col-md-12">
+            <h1 class="col-md-12 text-center text-title top20">
+                <img src="key.png" alt="key icon" style="height: 1.6em; vertical-align: top; margin-right: 0.15em;">Amortizing Trajectory Diffusion<br>with Keyed Drift Fields
+            </h1>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-12 text-center">
+            <ul class="list-inline">
+                <li>Anonymous authors</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4 col-md-offset-4 text-center">
+            <ul class="list-inline">
+                <li>
+                    <a href="https://arxiv.org/pdf/2507.07969"><h3 class="top10 text-toplink"><i class="fas fa-file-pdf"></i> Paper</h3></a>
+                </li>
+                <li>
+                    <a href="https://github.com/colinqiyangli/qc"><h3 class="top10 text-toplink"><i class="fab fa-github"></i> Code</h3></a>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-12">
+            <h1>Overview</h1>
+        </div>
+        <div class="col-md-12">
+            <ul>
+                <li>
+                    <span class="modpink">Keyed Drifting Policies (KDP)</span> is a simple and effective one-step trajectory planning method for offline RL and robotics, designed to recover diffusion-like planning behavior without the expensive iterative denoising loop.
+                </li>
+                <li>
+                    <span class="modpink">KDP is conditioning-aware.</span> Rather than matching trajectories in the full high-dimensional window space, KDP forms neighborhoods in a compact key space aligned with the condition (for example, the current state), which avoids collapse toward average, inert trajectories.
+                </li>
+                <li>
+                    <span class="modpink">KDP is trained by drift-based refinement.</span> It pulls generated trajectories toward condition-matched dataset windows and repels them from nearby generated samples, using a stop-gradient drifted target to amortize refinement into the generator during training.
+                </li>
+                <li>
+                    <span class="modpink">KDP is fast and performant.</span> At inference, it generates a full trajectory window in a single forward pass, preserving multimodal candidate planning while substantially reducing planning latency compared with diffusion sampling.
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-12">
+            <hr>
+            <h1>Challenge</h1>
+        </div>
+        <div class="col-md-12 text-center" style="margin-bottom: 20px;">
+            <img src="challenge.gif" alt="Challenge visualization" style="width: 80%; max-width: 100%; border-radius: 8px;">
+        </div>
+        <div class="col-md-12">
+            <ul>
+                <li>
+                    <b>Diffusion trajectory planners are expressive but too slow for real-time control.</b>
+                    In receding-horizon planning, each control step may require \(T\) sequential denoising steps for every candidate trajectory, so latency grows quickly and can make closed-loop planning brittle under tight compute budgets.
+                </li>
+                <li>
+                    <b>One-step conditional trajectory generation is easy to get wrong.</b>
+                    If we naively match trajectories in the full high-dimensional window space, distances are dominated by unconstrained future dimensions, which pulls samples toward average trajectories, collapses diversity, and leads to near-static behavior instead of useful condition-consistent plans.
+                </li>
+            </ul>
+        </div>
+        <div class="col-md-12" style="margin-top: 20px;">
+            <div style="border: 2px solid #E75480; border-radius: 10px; padding: 25px 30px; background-color: rgba(231, 84, 128, 0.05);">
+                <span class="modpink" style="font-size: 1.3em;">Key observation: Conditional trajectory generation requires a conditioning-aware notion of neighborhood.</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-12">
+            <hr>
+            <h1>Abstract</h1>
+        </div>
+        <div class="col-md-12">
+            <p>
+                Diffusion-based trajectory planners can synthesize rich, multimodal action sequences for offline reinforcement learning, but their iterative denoising incurs substantial inference-time cost, making closed-loop planning slow under tight compute budgets. We study the problem of achieving diffusion-like trajectory planning behavior with one-step inference, while retaining the ability to sample diverse candidate plans and condition on the current state in a receding-horizon control loop. Our key observation is that conditional trajectory generation fails under na&iuml;ve distribution-matching objectives when the similarity measure used to align generated trajectories with the dataset is dominated by unconstrained future dimensions. In practice, this causes attraction toward average trajectories, collapses action diversity, and yields near-static behavior. Our key insight is that conditional generative planning requires a conditioning-aware notion of neighborhood: trajectory updates should be computed using distances in a compact key space that reflects the condition, while still applying updates in the full trajectory space. Building on this, we introduce <img src="key.png" alt="key" class="key-icon"> <span class="modpink">Keyed Drifting Policies</span> (KDP), a one-step trajectory generator trained with a drift-field objective that attracts generated trajectories toward condition-matched dataset windows and repels them from nearby generated samples, using a stop-gradient drifted target to amortize iterative refinement into training. At inference, the resulting policy produces a full trajectory window in a single forward pass. Across standard RL benchmarks and real-time hardware deployments, KDP achieves strong performance with one-step inference and substantially lower planning latency than diffusion sampling.
+            </p>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-12">
+            <hr>
+            <h1>Algorithm</h1>
+        </div>
+        <div class="col-md-12 text-center" style="margin-bottom: 20px;">
+            <img src="arch-drift.png" alt="KDP architecture" style="width: 90%; max-width: 100%;">
+        </div>
+        <div class="col-md-12">
+            <a data-toggle="collapse" href="#alg-training" aria-expanded="false" aria-controls="alg-training">
+                <h3 class="top10" style="color: #E75480; cursor: pointer;">
+                    Click to see the full KDP training algorithm
+                </h3>
+            </a>
+            <div class="collapse" id="alg-training">
+                <div class="col-md-8 col-md-offset-2" style="margin-top: 10px; margin-bottom: 20px;">
+                    <img src="alg1.png" style="width: 100%;" alt="KDP training algorithm">
+                </div>
+            </div>
+        </div>
+        <div class="col-md-12">
+            <a data-toggle="collapse" href="#alg-planning" aria-expanded="false" aria-controls="alg-planning">
+                <h3 class="top10" style="color: #E75480; cursor: pointer;">
+                    Click to see full algorithm for receding-horizon planning with KDP
+                </h3>
+            </a>
+            <div class="collapse" id="alg-planning">
+                <div class="col-md-8 col-md-offset-2" style="margin-top: 10px; margin-bottom: 20px;">
+                    <img src="alg2.png" style="width: 100%;" alt="Receding-horizon planning algorithm">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-12">
+            <hr>
+            <h1>Quantitative Results</h1>
+        </div>
+    </div>
+
+    <!-- Short-horizon continuous control -->
+    <div class="row">
+        <div class="col-md-12">
+            <h2>Short-horizon continuous control</h2>
+        </div>
+        <div class="col-md-12">
+            <div class="tables-side-by-side">
+                <div>
+                    <table class="result-table">
+                        <caption>TABLE I: Performance in short horizon control on D4RL Locomotion (ME=Medium-Expert, M=Medium).</caption>
+                        <thead>
+                            <tr>
+                                <th></th>
+                                <th colspan="2">HalfCheetah</th>
+                                <th colspan="2">Hopper</th>
+                                <th colspan="2">Walker2D</th>
+                                <th>Avg&uarr;</th>
+                                <th>NFE&darr;</th>
+                            </tr>
+                            <tr>
+                                <th></th>
+                                <th>ME</th><th>M</th>
+                                <th>ME</th><th>M</th>
+                                <th>ME</th><th>M</th>
+                                <th></th><th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td colspan="9" class="section-header"><td></td></tr>
+                            <tr class="section-header"><td colspan="9"><i>Offline selection</i></td></tr>
+                            <tr><td>BC</td><td>55.2</td><td>42.6</td><td>52.5</td><td>52.9</td><td>107.5</td><td>75.3</td><td>64.3</td><td>&ndash;</td></tr>
+                            <tr><td>CQL</td><td>91.6</td><td>44.0</td><td>105.4</td><td>58.5</td><td>108.8</td><td>72.5</td><td>80.1</td><td>&ndash;</td></tr>
+                            <tr><td>IQL</td><td>86.7</td><td>47.4</td><td>91.5</td><td>66.3</td><td>109.6</td><td>78.3</td><td>80.0</td><td>&ndash;</td></tr>
+                            <tr><td>DT</td><td>86.8</td><td>42.6</td><td>107.6</td><td>67.6</td><td>108.1</td><td>74.0</td><td>81.1</td><td>&ndash;</td></tr>
+                            <tr><td>TT</td><td>95.0</td><td>46.9</td><td>110.0</td><td>61.1</td><td>101.9</td><td>79.0</td><td>82.3</td><td>&ndash;</td></tr>
+                            <tr><td>MOPO</td><td>63.3</td><td>42.3</td><td>23.7</td><td>28.0</td><td>44.6</td><td>17.8</td><td>36.6</td><td>&ndash;</td></tr>
+                            <tr><td>MOReL</td><td>53.3</td><td>42.1</td><td>108.7</td><td><b>95.4</b></td><td>95.6</td><td>77.8</td><td>78.8</td><td>&ndash;</td></tr>
+                            <tr><td>MBOP</td><td><b>105.9</b></td><td>44.6</td><td>55.1</td><td>48.8</td><td>70.2</td><td>41.0</td><td>60.9</td><td>&ndash;</td></tr>
+                            <tr class="section-header"><td colspan="9"><i>Generative trajectory planners</i></td></tr>
+                            <tr><td>DQL</td><td>96.8</td><td><b>69.1</b></td><td><b>111.1</b></td><td>90.5</td><td>110.1</td><td>87.0</td><td><b>91.1</b></td><td>5</td></tr>
+                            <tr><td>CAC</td><td>84.3</td><td><b>69.1</b></td><td>100.4</td><td>80.7</td><td><b>110.4</b></td><td>83.1</td><td>88.0</td><td>2</td></tr>
+                            <tr><td>CBC</td><td>32.7</td><td>31.0</td><td>90.6</td><td>71.7</td><td><b>110.4</b></td><td>83.1</td><td>69.9</td><td>2</td></tr>
+                            <tr><td>Diffuser</td><td>88.9</td><td>42.8</td><td>103.3</td><td>74.3</td><td>106.9</td><td>79.6</td><td>82.6</td><td>20</td></tr>
+                            <tr class="kdp-row rule-above"><td><img src="key.png" class="key-icon"> <b>KDP</b></td><td>92.5</td><td>62.1</td><td>103.6</td><td>90.3</td><td>108.5</td><td><b>87.2</b></td><td>90.7</td><td><b>1</b></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div>
+                    <table class="result-table">
+                        <caption>TABLE II: Analysis of planning cost. Hardware: 1xNVIDIA A100. (D=Diffuser, UR=Unranked, R=Ranked).</caption>
+                        <thead>
+                            <tr>
+                                <th>Method</th>
+                                <th>NFE&darr;</th>
+                                <th>BEF&darr;</th>
+                                <th>PL</th>
+                                <th>E2E</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>BC</td><td><b>1</b></td><td><b>1</b></td><td><b>1.01</b></td><td><b>1.22</b></td></tr>
+                            <tr><td>D-UR(<i>K</i>=1, <i>T</i>=20)</td><td>20</td><td>20</td><td>149.32</td><td>149.51</td></tr>
+                            <tr><td>D-R(<i>K</i>=16, <i>T</i>=20)</td><td>20</td><td>320</td><td>172.16</td><td>172.34</td></tr>
+                            <tr><td>D-R(<i>K</i>=64, <i>T</i>=20)</td><td>20</td><td>1280</td><td>279.98</td><td>280.03</td></tr>
+                            <tr class="kdp-row rule-above"><td><img src="key.png" class="key-icon"> <b>KDP-UR</b>(<i>K</i>=1)</td><td>1</td><td>1</td><td>1.98</td><td>2.11</td></tr>
+                            <tr class="kdp-row"><td><img src="key.png" class="key-icon"> <b>KDP-R</b>(<i>K</i>=16)</td><td>1</td><td>32</td><td>3.97</td><td>4.10</td></tr>
+                            <tr class="kdp-row"><td><img src="key.png" class="key-icon"> <b>KDP-R</b>(<i>K</i>=64)</td><td>1</td><td>128</td><td>4.76</td><td>4.96</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Long-horizon, goal-conditioned planning -->
+    <div class="row">
+        <div class="col-md-12">
+            <h2>Long-horizon, goal-conditioned planning</h2>
+        </div>
+        <div class="col-md-12">
+            <div class="tables-side-by-side">
+                <div>
+                    <table class="result-table">
+                        <caption>TABLE III: Long horizon manipulation analysis. PL is in s/step. (UM=U-Maze, Med.=Medium, Lar.=Large).</caption>
+                        <thead>
+                            <tr>
+                                <th>Method</th>
+                                <th colspan="4">Maze2D</th>
+                                <th colspan="3">AntMaze</th>
+                            </tr>
+                            <tr>
+                                <th></th>
+                                <th>UM</th><th>Med.</th><th>Lar.</th><th>PL</th>
+                                <th>UM</th><th>Med.</th><th>PL</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>CQL</td><td>5.7</td><td>5.0</td><td>12.5</td><td>&ndash;</td><td><b>84.0</b></td><td>53.7</td><td>&ndash;</td></tr>
+                            <tr><td>IQL</td><td>47.4</td><td>34.9</td><td>58.6</td><td>&ndash;</td><td>62.2</td><td><b>70.0</b></td><td>&ndash;</td></tr>
+                            <tr class="rule-above"><td>Diffuser</td><td>113.9</td><td>121.5</td><td>123.0</td><td>3.848</td><td>76.0</td><td>31.9</td><td>6.153</td></tr>
+                            <tr class="kdp-row rule-above"><td><img src="key.png" class="key-icon"> <b>KDP</b></td><td><b>122.3</b></td><td><b>130.4</b></td><td><b>133.0</b></td><td><b>0.031</b></td><td>81.3</td><td>67.6</td><td><b>0.052</b></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div>
+                    <table class="result-table">
+                        <caption>TABLE IV: Training objective ablations. (Locom.=Locomotion, Act. div.=Action diversity).</caption>
+                        <thead>
+                            <tr>
+                                <th>Ablation</th>
+                                <th>Locom.&uarr;</th>
+                                <th>Maze2D&uarr;</th>
+                                <th>Act. div.&uarr;</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="rule-above"><td>Full method (KDP)</td><td><b>90.7</b></td><td>128.2</td><td>0.93</td></tr>
+                            <tr><td>No keying</td><td>2.91</td><td>9.6</td><td>0.14</td></tr>
+                            <tr><td>Include self-negatives</td><td>78.08</td><td>91.3</td><td>0.93</td></tr>
+                            <tr><td>Attraction-only (no repulsion)</td><td>1.05</td><td>3.7</td><td>2.2e6</td></tr>
+                            <tr><td>No drift normalization</td><td>86.93</td><td><b>131.5</b></td><td>0.93</td></tr>
+                            <tr><td>Single &tau;</td><td><b>92.37</b></td><td>102.1</td><td>0.93</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dexterous manipulation and high-DoF control -->
+    <div class="row">
+        <div class="col-md-12">
+            <h2>Dexterous manipulation and high-DoF control</h2>
+        </div>
+        <div class="col-md-12">
+            <div class="tables-side-by-side">
+                <div>
+                    <table class="result-table">
+                        <caption>TABLE V: Adroit results.</caption>
+                        <thead>
+                            <tr>
+                                <th>Task</th>
+                                <th colspan="2">Diffuser</th>
+                                <th colspan="2"><img src="key.png" class="key-icon"> KDP</th>
+                            </tr>
+                            <tr>
+                                <th></th>
+                                <th>Score</th><th>T(s)</th>
+                                <th>Score</th><th>T(s)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>pen-clone</td><td>10.7</td><td>1.634</td><td><b>53.4</b></td><td><b>0.020</b></td></tr>
+                            <tr><td>door-clone</td><td>56.7</td><td>1.598</td><td><b>61.8</b></td><td><b>0.024</b></td></tr>
+                            <tr><td>hammer-clone</td><td>53.1</td><td>1.532</td><td><b>79.6</b></td><td><b>0.034</b></td></tr>
+                            <tr><td>relocate-clone</td><td>56.2</td><td>1.685</td><td><b>62.8</b></td><td><b>0.036</b></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div>
+                    <table class="result-table">
+                        <caption>TABLE VI: Action chunking.</caption>
+                        <thead>
+                            <tr>
+                                <th>Task</th>
+                                <th><i>L</i></th>
+                                <th>Diff.</th>
+                                <th>KDP</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>adroit-pen</td><td>1</td><td>38%</td><td class="kdp-row">57%</td></tr>
+                            <tr><td>adroit-pen</td><td>8</td><td>41%</td><td class="kdp-row">73%</td></tr>
+                            <tr><td>adroit-hammer</td><td>1</td><td>47%</td><td class="kdp-row">62%</td></tr>
+                            <tr><td>adroit-hammer</td><td>8</td><td>41%</td><td class="kdp-row">63%</td></tr>
+                            <tr><td>adroit-relocate</td><td>1</td><td>35%</td><td class="kdp-row">65%</td></tr>
+                            <tr><td>adroit-relocate</td><td>8</td><td>64%</td><td class="kdp-row">71%</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Real-world hardware experiments -->
+    <div class="row">
+        <div class="col-md-12">
+            <h2>Real-world hardware experiments</h2>
+        </div>
+        <div class="col-md-8 col-md-offset-2">
+            <table class="result-table">
+                <caption>TABLE VII: Real-world closed-loop results on a Crazyflie and an SO-100 arm. Setup: Diffuser (<i>K</i>=64, <i>T</i>=20); KDP (<i>K</i>=64).</caption>
+                <thead>
+                    <tr>
+                        <th>Domain</th>
+                        <th>Method</th>
+                        <th>Succ. (%)</th>
+                        <th>TTS (s)</th>
+                        <th>Replan (Hz)</th>
+                        <th>Planner p50</th>
+                        <th>E2E p50</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td>Navigation</td><td>Diffuser</td><td>92</td><td>12.5</td><td>4.1</td><td>242</td><td>312</td></tr>
+                    <tr class="kdp-row"><td>Navigation</td><td><img src="key.png" class="key-icon"> <b>KDP</b></td><td><b>94</b></td><td><b>12.0</b></td><td><b>38</b></td><td><b>8</b></td><td><b>26</b></td></tr>
+                    <tr class="rule-above"><td>Manipulation</td><td>Diffuser</td><td>88</td><td>35</td><td>3</td><td>311</td><td>410</td></tr>
+                    <tr class="kdp-row"><td>Manipulation</td><td><img src="key.png" class="key-icon"> <b>KDP</b></td><td><b>90</b></td><td><b>32</b></td><td><b>17</b></td><td><b>9</b></td><td><b>47</b></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-12">
+            <hr>
+            <h1>Qualitative Results</h1>
+        </div>
+    </div>
+
+    <!-- Simulated benchmark results -->
+    <div class="row">
+        <div class="col-md-12">
+            <h2>Simulated benchmark results</h2>
+        </div>
+        <div class="col-md-4 text-center">
+            <video width="100%" controls autoplay muted loop playsinline>
+                <source src="halfcheetah.mp4" type="video/mp4">
+            </video>
+        </div>
+        <div class="col-md-4 text-center">
+            <video width="100%" controls autoplay muted loop playsinline>
+                <source src="hopper.mp4" type="video/mp4">
+            </video>
+        </div>
+        <div class="col-md-4 text-center">
+            <video width="100%" controls autoplay muted loop playsinline>
+                <source src="walker.mp4" type="video/mp4">
+            </video>
+        </div>
+    </div>
+    <div class="row" style="margin-top: 20px;">
+        <div class="col-md-3 text-center">
+            <video width="100%" controls autoplay muted loop playsinline>
+                <source src="1.mp4" type="video/mp4">
+            </video>
+        </div>
+        <div class="col-md-3 text-center">
+            <video width="100%" controls autoplay muted loop playsinline>
+                <source src="2.mp4" type="video/mp4">
+            </video>
+        </div>
+        <div class="col-md-3 text-center">
+            <video width="100%" controls autoplay muted loop playsinline>
+                <source src="3.mp4" type="video/mp4">
+            </video>
+        </div>
+        <div class="col-md-3 text-center">
+            <video width="100%" controls autoplay muted loop playsinline>
+                <source src="4.mp4" type="video/mp4">
+            </video>
+        </div>
+    </div>
+
+    <!-- Real-world hardware results -->
+    <div class="row" style="margin-top: 30px;">
+        <div class="col-md-12">
+            <h2>Real-world hardware results</h2>
+        </div>
+        <div class="col-md-4 text-center">
+            <video width="100%" controls autoplay muted loop playsinline>
+                <source src="nav1_web.mp4" type="video/mp4">
+            </video>
+        </div>
+        <div class="col-md-4 text-center">
+            <video width="100%" controls autoplay muted loop playsinline>
+                <source src="nav2_web.mp4" type="video/mp4">
+            </video>
+        </div>
+        <div class="col-md-4 text-center">
+            <video width="100%" controls autoplay muted loop playsinline>
+                <source src="manipulation_web.mp4" type="video/mp4">
+            </video>
+        </div>
+    </div>
+
+</div>
+
+<footer style="margin-top: 60px; padding: 20px 0; border-top: 1px solid #eee;">
+  <div class="container">
+    <div class="row">
+      <div class="col-md-8 col-md-offset-2 text-center">
+        <p style="color: #999; font-size: 13px;">
+          Website template partly borrowed from <a href="https://colinqiyangli.github.io/qc/index.html">QC</a> and <a href="https://github.com/nerfies/nerfies.github.io">NeRFies</a>.
+        </p>
+      </div>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
