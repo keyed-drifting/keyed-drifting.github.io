@@ -32,7 +32,7 @@
     .text-title {
       font-size: 3.8rem;
       font-weight: 700;
-      margin-top: 30px;
+      margin-top: 60px;
       margin-bottom: 10px;
     }
     .text-toplink {
@@ -109,15 +109,79 @@
       flex: 1;
       min-width: 300px;
     }
+    .table-scroll {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    @media (max-width: 991px) {
+      body {
+        font-size: 16px;
+        padding-top: 40px !important;
+        padding-left: 15px;
+        padding-right: 15px;
+      }
+      #main {
+        max-width: 90%;
+        margin: 0 auto;
+      }
+      .text-title {
+        font-size: 1.8rem;
+      }
+      .text-title img {
+        height: 1.2em !important;
+      }
+      ul li {
+        font-size: 16px;
+      }
+      .modpink[style*="font-size: 1.3em"] {
+        font-size: 1em !important;
+      }
+      h1 {
+        font-size: 1.6rem;
+      }
+      h2 {
+        font-size: 1.3rem;
+      }
+      h3 {
+        font-size: 1.1rem;
+      }
+      .tables-side-by-side {
+        display: block !important;
+      }
+      .tables-side-by-side > div {
+        min-width: 100% !important;
+        width: 100% !important;
+        flex: none !important;
+        margin-bottom: 20px;
+      }
+      .table-scroll {
+        overflow-x: auto;
+        max-width: 100vw;
+      }
+      .result-table {
+        font-size: 12px;
+        min-width: 500px;
+      }
+      .result-table th,
+      .result-table td {
+        padding: 3px 4px;
+        white-space: nowrap;
+      }
+      .col-md-8.col-md-offset-2 {
+        width: 100% !important;
+        margin-left: 0 !important;
+      }
+    }
   </style>
 </head>
 
-<body>
+<body style="padding-top: 100px;">
 <div class="container" id="main">
     <div class="row">
         <div class="col-md-12">
             <h1 class="col-md-12 text-center text-title top20">
-                <img src="key.png" alt="key icon" style="height: 1.6em; vertical-align: top; margin-right: 0.15em;">Amortizing Trajectory Diffusion<br>with Keyed Drift Fields
+                <img src="key.png" alt="key icon" style="height: 1.6em; vertical-align: middle; margin-right: 0.15em;">Amortizing Trajectory Diffusion with<br><span style="color: #E75480;">Keyed Drift Fields</span>
             </h1>
         </div>
     </div>
@@ -252,7 +316,7 @@
         </div>
         <div class="col-md-12">
             <div class="tables-side-by-side">
-                <div>
+                <div class="table-scroll" style="flex: 1.4;">
                     <table class="result-table">
                         <caption>TABLE I: Performance in short horizon control on D4RL Locomotion (ME=Medium-Expert, M=Medium).</caption>
                         <thead>
@@ -292,7 +356,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div>
+                <div class="table-scroll">
                     <table class="result-table">
                         <caption>TABLE II: Analysis of planning cost. Hardware: 1xNVIDIA A100. (D=Diffuser, UR=Unranked, R=Ranked).</caption>
                         <thead>
@@ -326,7 +390,7 @@
         </div>
         <div class="col-md-12">
             <div class="tables-side-by-side">
-                <div>
+                <div class="table-scroll">
                     <table class="result-table">
                         <caption>TABLE III: Long horizon manipulation analysis. PL is in s/step. (UM=U-Maze, Med.=Medium, Lar.=Large).</caption>
                         <thead>
@@ -349,7 +413,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div>
+                <div class="table-scroll">
                     <table class="result-table">
                         <caption>TABLE IV: Training objective ablations. (Locom.=Locomotion, Act. div.=Action diversity).</caption>
                         <thead>
@@ -381,7 +445,7 @@
         </div>
         <div class="col-md-12">
             <div class="tables-side-by-side">
-                <div>
+                <div class="table-scroll">
                     <table class="result-table">
                         <caption>TABLE V: Adroit results.</caption>
                         <thead>
@@ -404,7 +468,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div>
+                <div class="table-scroll">
                     <table class="result-table">
                         <caption>TABLE VI: Action chunking.</caption>
                         <thead>
@@ -434,7 +498,7 @@
         <div class="col-md-12">
             <h2>Real-world hardware experiments</h2>
         </div>
-        <div class="col-md-8 col-md-offset-2">
+        <div class="col-md-8 col-md-offset-2 table-scroll">
             <table class="result-table">
                 <caption>TABLE VII: Real-world closed-loop results on a Crazyflie and an SO-100 arm. Setup: Diffuser (<i>K</i>=64, <i>T</i>=20); KDP (<i>K</i>=64).</caption>
                 <thead>
@@ -470,39 +534,39 @@
         <div class="col-md-12">
             <h2>Simulated benchmark results</h2>
         </div>
-        <div class="col-md-4 text-center">
+        <div class="col-md-4 col-xs-4 text-center" style="margin-bottom: 15px;">
             <video width="100%" controls autoplay muted loop playsinline>
                 <source src="halfcheetah.mp4" type="video/mp4">
             </video>
         </div>
-        <div class="col-md-4 text-center">
+        <div class="col-md-4 col-xs-4 text-center" style="margin-bottom: 15px;">
             <video width="100%" controls autoplay muted loop playsinline>
                 <source src="hopper.mp4" type="video/mp4">
             </video>
         </div>
-        <div class="col-md-4 text-center">
+        <div class="col-md-4 col-xs-4 text-center" style="margin-bottom: 15px;">
             <video width="100%" controls autoplay muted loop playsinline>
                 <source src="walker.mp4" type="video/mp4">
             </video>
         </div>
     </div>
     <div class="row" style="margin-top: 20px;">
-        <div class="col-md-3 text-center">
+        <div class="col-md-3 col-xs-6 text-center" style="margin-bottom: 15px;">
             <video width="100%" controls autoplay muted loop playsinline>
                 <source src="1.mp4" type="video/mp4">
             </video>
         </div>
-        <div class="col-md-3 text-center">
+        <div class="col-md-3 col-xs-6 text-center" style="margin-bottom: 15px;">
             <video width="100%" controls autoplay muted loop playsinline>
                 <source src="2.mp4" type="video/mp4">
             </video>
         </div>
-        <div class="col-md-3 text-center">
+        <div class="col-md-3 col-xs-6 text-center" style="margin-bottom: 15px;">
             <video width="100%" controls autoplay muted loop playsinline>
                 <source src="3.mp4" type="video/mp4">
             </video>
         </div>
-        <div class="col-md-3 text-center">
+        <div class="col-md-3 col-xs-6 text-center" style="margin-bottom: 15px;">
             <video width="100%" controls autoplay muted loop playsinline>
                 <source src="4.mp4" type="video/mp4">
             </video>
@@ -514,17 +578,17 @@
         <div class="col-md-12">
             <h2>Real-world hardware results</h2>
         </div>
-        <div class="col-md-4 text-center">
+        <div class="col-md-4 col-xs-12 text-center" style="margin-bottom: 15px;">
             <video width="100%" controls autoplay muted loop playsinline>
                 <source src="nav1_web.mp4" type="video/mp4">
             </video>
         </div>
-        <div class="col-md-4 text-center">
+        <div class="col-md-4 col-xs-12 text-center" style="margin-bottom: 15px;">
             <video width="100%" controls autoplay muted loop playsinline>
                 <source src="nav2_web.mp4" type="video/mp4">
             </video>
         </div>
-        <div class="col-md-4 text-center">
+        <div class="col-md-4 col-xs-12 text-center" style="margin-bottom: 15px;">
             <video width="100%" controls autoplay muted loop playsinline>
                 <source src="manipulation_web.mp4" type="video/mp4">
             </video>
