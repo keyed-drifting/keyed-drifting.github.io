@@ -1,0 +1,10 @@
+{
+  "name": "keyed-drifting-paper-page",
+  "private": true,
+  "scripts": {
+    "render:algorithms": "node scripts/render-algorithms.cjs"
+  },
+  "devDependencies": {
+    "katex": "0.16.22"
+  }
+}

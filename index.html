@@ -1,613 +1,291 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="description" content="Amortizing Trajectory Diffusion with Keyed Drift Fields">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
   <title>Amortizing Trajectory Diffusion with Keyed Drift Fields</title>
-
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@3.4.1/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" type="text/css">
+  <meta name="description" content="Keyed Drifting Policies: one-step trajectory planning for offline reinforcement learning and robotics. Research by Gokul Puthumanaillam and Melkior Ornik, University of Illinois Urbana-Champaign.">
+  <meta name="author" content="Gokul Puthumanaillam, Melkior Ornik">
+  <meta name="citation_title" content="Amortizing Trajectory Diffusion with Keyed Drift Fields">
+  <meta name="citation_author" content="Puthumanaillam, Gokul">
+  <meta name="citation_author" content="Ornik, Melkior">
+  <meta name="citation_pdf_url" content="https://keyed-drifting.github.io/paper.pdf">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Amortizing Trajectory Diffusion with Keyed Drift Fields">
+  <meta property="og:description" content="One-step trajectory planning through conditioning-aware drift fields. Gokul Puthumanaillam and Melkior Ornik · University of Illinois Urbana-Champaign.">
+  <meta property="og:url" content="https://keyed-drifting.github.io/">
+  <meta property="og:image" content="https://keyed-drifting.github.io/arch-drift.png">
+  <meta property="og:image:alt" content="The Keyed Drifting Policies training and planning framework">
+  <link rel="canonical" href="https://keyed-drifting.github.io/">
+  <link rel="icon" href="assets/illinois-block-i.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/katex/katex.min.css">
   <link rel="stylesheet" href="styles.css">
-
-  <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@3.4.1/dist/js/bootstrap.min.js"></script>
-
-  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
-  <script>
-    window.MathJax = {
-      tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }
-    };
-  </script>
-
-  <style>
-    body {
-      font-family: 'Lucida Grande', sans-serif;
-      font-size: 21px;
-    }
-    #main {
-      max-width: 1140px;
-    }
-    .text-title {
-      font-size: 3.8rem;
-      font-weight: 700;
-      margin-top: 60px;
-      margin-bottom: 10px;
-    }
-    .text-toplink {
-      color: #555;
-      font-weight: 600;
-    }
-    .text-toplink:hover {
-      color: #000;
-    }
-    .top20 { margin-top: 20px; }
-    .top10 { margin-top: 10px; }
-    .bottom10 { margin-bottom: 10px; }
-    .bottom0 { margin-bottom: 0; }
-    .modpink {
-      color: #E75480;
-      font-weight: bold;
-    }
-    ul li {
-      margin-bottom: 10px;
-      font-size: 21px;
-      list-style-type: "–  ";
-    }
-    .key-icon {
-      height: 1em;
-      vertical-align: middle;
-    }
-    .result-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 16px;
-      margin-bottom: 10px;
-    }
-    .result-table th {
-      border-bottom: 2px solid #333;
-      padding: 6px 10px;
-      text-align: center;
-      font-weight: 700;
-    }
-    .result-table td {
-      padding: 5px 10px;
-      text-align: center;
-    }
-    .result-table th:first-child,
-    .result-table td:first-child {
-      text-align: left;
-    }
-    .result-table .section-header td {
-      font-weight: 700;
-      font-style: italic;
-      text-align: center;
-      padding-top: 10px;
-      border-bottom: 1px solid #ccc;
-    }
-    .result-table .kdp-row {
-      background-color: rgba(231, 84, 128, 0.08);
-    }
-    .result-table .rule-above td {
-      border-top: 1px solid #ccc;
-    }
-    .result-table caption {
-      caption-side: bottom;
-      padding-top: 8px;
-      font-size: 14px;
-      color: #555;
-      text-align: center;
-    }
-    .tables-side-by-side {
-      display: flex;
-      gap: 30px;
-      align-items: flex-start;
-      flex-wrap: wrap;
-    }
-    .tables-side-by-side > div {
-      flex: 1;
-      min-width: 300px;
-    }
-    .table-scroll {
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-    }
-
-    @media (max-width: 991px) {
-      body {
-        font-size: 16px;
-        padding-top: 40px !important;
-        padding-left: 15px;
-        padding-right: 15px;
-      }
-      #main {
-        max-width: 90%;
-        margin: 0 auto;
-      }
-      .text-title {
-        font-size: 1.8rem;
-      }
-      .text-title img {
-        height: 1.2em !important;
-      }
-      ul li {
-        font-size: 16px;
-      }
-      .modpink[style*="font-size: 1.3em"] {
-        font-size: 1em !important;
-      }
-      h1 {
-        font-size: 1.6rem;
-      }
-      h2 {
-        font-size: 1.3rem;
-      }
-      h3 {
-        font-size: 1.1rem;
-      }
-      .tables-side-by-side {
-        display: block !important;
-      }
-      .tables-side-by-side > div {
-        min-width: 100% !important;
-        width: 100% !important;
-        flex: none !important;
-        margin-bottom: 20px;
-      }
-      .table-scroll {
-        overflow-x: auto;
-        max-width: 100vw;
-      }
-      .result-table {
-        font-size: 12px;
-        min-width: 500px;
-      }
-      .result-table th,
-      .result-table td {
-        padding: 3px 4px;
-        white-space: nowrap;
-      }
-      .col-md-8.col-md-offset-2 {
-        width: 100% !important;
-        margin-left: 0 !important;
-      }
-    }
-  </style>
+  <script src="script.js" defer></script>
 </head>
-
-<body style="padding-top: 100px;">
-<div class="container" id="main">
-    <div class="row">
-        <div class="col-md-12">
-            <h1 class="col-md-12 text-center text-title top20">
-                <img src="key.png" alt="key icon" style="height: 1.6em; vertical-align: middle; margin-right: 0.15em;">Amortizing Trajectory Diffusion with<br><span style="color: #E75480;">Keyed Drift Fields</span>
-            </h1>
+<body>
+  <a class="skip-link" href="#abstract">Skip to paper content</a>
+  <div class="page-shell" id="top">
+    <header class="masthead">
+      <a class="project-mark" href="#top"><img src="key.png" width="24" height="24" alt=""><span>KDP<span class="mark-description">Keyed Drifting Policies</span></span></a>
+      <a class="institution" href="https://illinois.edu/" aria-label="University of Illinois Urbana-Champaign"><img src="assets/illinois-block-i.svg" alt="Illinois Block I logo" width="25" height="36"><span>University of Illinois<br>Urbana-Champaign</span></a>
+    </header>
+    <nav class="contents" aria-label="Contents">
+      <a href="#abstract" aria-current="location">Overview</a><a href="#method">Method</a><a href="#results">Results</a><a href="#experiments">Videos</a><a href="#citation">BibTeX</a>
+    </nav>
+    <main>
+      <header class="paper-header">
+        <h1>Amortizing Trajectory Diffusion<br> with <span>Keyed Drift Fields</span></h1>
+        <div class="paper-meta">
+          <div class="paper-byline"><p class="authors"><span>Gokul Puthumanaillam</span><span>Melkior Ornik</span></p><p class="affiliation">University of Illinois Urbana-Champaign</p></div>
+          <nav class="paper-resources" aria-label="Paper resources"><a href="paper.pdf">Paper <span class="resource-meta">PDF</span><span aria-hidden="true">↗</span></a><a href="https://github.com/gokulp01/KDP">Code <span aria-hidden="true">↗</span></a><a href="#citation">BibTeX <span aria-hidden="true">↓</span></a></nav>
         </div>
-    </div>
-
-    <div class="row">
-        <div class="col-md-12 text-center">
-            <ul class="list-inline">
-                <li>Anonymous authors</li>
-            </ul>
+      </header>
+      <section class="paper-section overview-section" id="abstract" aria-labelledby="abstract-title">
+        <figure class="paper-figure overview-figure"><a href="arch-drift.png" aria-label="Open the KDP architecture figure at full resolution"><img src="arch-drift.png" alt="KDP: retrieve condition-matched dataset windows, train a generator using attraction and repulsion, then generate and execute trajectories in one step" width="2588" height="800"></a><figcaption><strong>Keyed Drifting Policies.</strong> Condition-matched retrieval and drift-based refinement during training; a full trajectory window in one forward pass at inference.</figcaption></figure>
+        <div class="section-heading"><span class="section-number">01</span><h2 id="abstract-title">Abstract</h2></div>
+        <div class="abstract-copy"><p>Diffusion-based trajectory planners can synthesize rich, multimodal action sequences for offline reinforcement learning, but their iterative denoising incurs substantial inference-time cost, making closed-loop planning slow under tight compute budgets. We study the problem of achieving diffusion-like trajectory planning behavior with one-step inference, while retaining the ability to sample diverse candidate plans and condition on the current state in a receding-horizon control loop. Our key observation is that conditional trajectory generation fails under na&iuml;ve distribution-matching objectives when the similarity measure used to align generated trajectories with the dataset is dominated by unconstrained future dimensions. In practice, this causes attraction toward average trajectories, collapses action diversity, and yields near-static behavior. Our key insight is that conditional generative planning requires a conditioning-aware notion of neighborhood: trajectory updates should be computed using distances in a compact key space that reflects the condition, while still applying updates in the full trajectory space. Building on this, we introduce <strong>Keyed Drifting Policies</strong> (KDP), a one-step trajectory generator trained with a drift-field objective that attracts generated trajectories toward condition-matched dataset windows and repels them from nearby generated samples, using a stop-gradient drifted target to amortize iterative refinement into training. At inference, the resulting policy produces a full trajectory window in a single forward pass. Across standard RL benchmarks and real-time hardware deployments, KDP achieves strong performance with one-step inference and substantially lower planning latency than diffusion sampling.</p></div>
+      </section>
+      <section class="paper-section" id="method" aria-labelledby="method-title">
+        <div class="section-heading"><span class="section-number">02</span><h2 id="method-title">Conditioning-aware drift fields</h2></div>
+        <div class="method-grid">
+          <figure class="paper-figure challenge-figure"><picture><source srcset="assets/challenge-still.png" media="(prefers-reduced-motion: reduce)"><img width="1280" height="720" src="challenge.gif" alt="Comparison of full-window neighborhoods, which average trajectories, and key-space neighborhoods, which preserve conditional diversity" loading="lazy"></picture><figcaption>Full-window distances obscure the current condition. Key-space distances recover condition-matched neighborhoods.</figcaption></figure>
+          <div class="method-copy"><p class="key-observation">Conditional generation needs a conditioning-aware neighborhood.</p><p>Diffusion planners produce expressive, multimodal trajectories, but each control step requires sequential denoising. Naïve one-step distribution matching can instead pull samples toward average, near-static trajectories.</p><p>KDP compares samples in a compact <strong>key space aligned with the condition</strong>, while applying updates in the full trajectory space. Attraction toward matched dataset windows and repulsion from generated neighbors define the drift field.</p><p>A stop-gradient drifted target amortizes this refinement into training. At inference, the generator samples a trajectory window in <strong>one forward pass</strong>, executes the first action, and replans.</p></div>
         </div>
-    </div>
-
-    <div class="row">
-        <div class="col-md-4 col-md-offset-4 text-center">
-            <ul class="list-inline">
-                <li>
-                    <a href="paper.pdf"><h3 class="top10 text-toplink"><i class="fas fa-file-pdf"></i> Paper</h3></a>
-                </li>
-                <li>
-                    <a href="https://github.com/keyed-drifting/keyed-drifting.github.io/"><h3 class="top10 text-toplink"><i class="fab fa-github"></i> Code</h3></a>
-                </li>
-            </ul>
+        <!-- GENERATED ALGORITHMS: scripts/algorithms.tex -->
+        <div class="algorithms"><details class="algorithm">
+          <summary><span class="algorithm-summary"><span class="detail-index">Algorithm 1:</span> <span class="algorithm-caption">Keyed drifting policy training (one SGD step)</span></span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+          <div class="algorithm-body" role="region" aria-label="Algorithm 1: Keyed drifting policy training (one SGD step)" tabindex="0">
+            <p class="algorithm-input"><strong>Input:</strong> Dataset minibatch <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">{</mo><msub><mstyle mathcolor="#0072B2"><msup><mi mathvariant="bold">y</mi><mo lspace="0em" rspace="0em">+</mo></msup></mstyle><mi>i</mi></msub><msubsup><mo stretchy="false">}</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>B</mi></msubsup></mrow><annotation encoding="application/x-tex">\{\ypos_i\}_{i=1}^B</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1.1em;vertical-align:-0.2587em;"></span><span class="mopen">{</span><span class="mord"><span class="mord" style="color:#0072B2;"><span class="mord mathbf" style="margin-right:0.01597em;color:#0072B2;">y</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7713em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight" style="color:#0072B2;"><span class="mord mtight" style="color:#0072B2;"><span class="mord mtight" style="color:#0072B2;">+</span></span></span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2175em;"><span style="top:-2.4559em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2441em;"><span></span></span></span></span></span></span><span class="mclose"><span class="mclose">}</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8413em;"><span style="top:-2.4413em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.05017em;">B</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2587em;"><span></span></span></span></span></span></span></span></span></span>;</span> key map <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle mathcolor="#009E73"><mi>κ</mi></mstyle></mrow><annotation encoding="application/x-tex">\kkey</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="color:#009E73;">κ</span></span></span></span>;</span> generator <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>g</mi><mi>ψ</mi></msub></mrow><annotation encoding="application/x-tex">g_\psi</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7167em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.03588em;">g</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.03588em;">ψ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span>;</span> temperatures <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">{</mo><msub><mi>τ</mi><mi>m</mi></msub><msubsup><mo stretchy="false">}</mo><mrow><mi>m</mi><mo>=</mo><mn>1</mn></mrow><mi>M</mi></msubsup></mrow><annotation encoding="application/x-tex">\{\tau_m\}_{m=1}^M</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1.0913em;vertical-align:-0.25em;"></span><span class="mopen">{</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1132em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose"><span class="mclose">}</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8413em;"><span style="top:-2.4519em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">m</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.10903em;">M</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2481em;"><span></span></span></span></span></span></span></span></span></span>;</span> clamp operator <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="script">C</mi></mrow><annotation encoding="application/x-tex">\mathcal{C}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathcal" style="margin-right:0.05834em;">C</span></span></span></span>;</span> clamp mask <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>M</mi></mrow><annotation encoding="application/x-tex">M</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.10903em;">M</span></span></span></span>;</span> weights <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>λ</mi><mi>a</mi></msub><mo separator="true">,</mo><msub><mi>λ</mi><mi>s</mi></msub></mrow><annotation encoding="application/x-tex">\lambda_a,\lambda_s</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">λ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">a</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">λ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>.</span></p>
+            <ol class="algorithm-lines">
+              <li><span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>c</mi><mi>i</mi></msub><mo>←</mo><mstyle mathcolor="#009E73"><mi>κ</mi></mstyle><mo stretchy="false">(</mo><msub><mstyle mathcolor="#0072B2"><msup><mi mathvariant="bold">y</mi><mo lspace="0em" rspace="0em">+</mo></msup></mstyle><mi>i</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">c_i \gets \kkey(\ypos_i)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.0213em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="color:#009E73;">κ</span><span class="mopen">(</span><span class="mord"><span class="mord" style="color:#0072B2;"><span class="mord mathbf" style="margin-right:0.01597em;color:#0072B2;">y</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7713em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight" style="color:#0072B2;"><span class="mord mtight" style="color:#0072B2;"><span class="mord mtight" style="color:#0072B2;">+</span></span></span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2175em;"><span style="top:-2.4559em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2441em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span>,</span> sample <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>z</mi><mi>i</mi></msub><mo>∼</mo><mi mathvariant="script">N</mi><mo stretchy="false">(</mo><mn>0</mn><mo separator="true">,</mo><mi>I</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">z_i \sim \mathcal{N}(0,I)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.04398em;">z</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.044em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∼</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathcal" style="margin-right:0.14736em;">N</span><span class="mopen">(</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.07847em;">I</span><span class="mclose">)</span></span></span></span>.</span></li>
+              <li><span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mstyle mathcolor="#000000"><mi mathvariant="bold">x</mi></mstyle><mi>i</mi></msub><mo>←</mo><msub><mi mathvariant="script">C</mi><msub><mi>c</mi><mi>i</mi></msub></msub><mtext> ⁣</mtext><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><msub><mi>g</mi><mi>ψ</mi></msub><mo stretchy="false">(</mo><msub><mi>z</mi><mi>i</mi></msub><mo separator="true">,</mo><msub><mi>c</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow><annotation encoding="application/x-tex">\xgen_i \gets \mathcal{C}_{c_i}\!\big(g_\psi(z_i,c_i)\big)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.5944em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathbf" style="color:#000000;">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.2em;vertical-align:-0.35em;"></span><span class="mord"><span class="mord mathcal" style="margin-right:0.05834em;">C</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0583em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3281em;"><span style="top:-2.357em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2501em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:-0.1667em;"></span><span class="mord"><span class="delimsizing size1">(</span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.03588em;">g</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.03588em;">ψ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.04398em;">z</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.044em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mord"><span class="delimsizing size1">)</span></span></span></span></span>.</span></li>
+              <li><span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mstyle mathcolor="#D55E00"><msup><mi mathvariant="bold">y</mi><mo lspace="0em" rspace="0em">−</mo></msup></mstyle><mi>j</mi></msub><mo>←</mo><msub><mstyle mathcolor="#000000"><mi mathvariant="bold">x</mi></mstyle><mi>j</mi></msub></mrow><annotation encoding="application/x-tex">\yneg_j \gets \xgen_j</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1.1516em;vertical-align:-0.3802em;"></span><span class="mord"><span class="mord" style="color:#D55E00;"><span class="mord mathbf" style="margin-right:0.01597em;color:#D55E00;">y</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7713em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight" style="color:#D55E00;"><span class="mord mtight" style="color:#D55E00;"><span class="mord mtight" style="color:#D55E00;">−</span></span></span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2175em;"><span style="top:-2.4559em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.05724em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3802em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7305em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathbf" style="color:#000000;">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.05724em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span></span> and mask self-negatives (<span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>j</mi><mo>=</mo><mi>i</mi></mrow><annotation encoding="application/x-tex">j=i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.854em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.05724em;">j</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6595em;"></span><span class="mord mathnormal">i</span></span></span></span></span>) in repulsion weights.</li>
+              <li><span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mi>i</mi></msub><mo>←</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">V_i \gets 0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.22222em;">V</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.2222em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span></span> for all <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>i</mi></mrow><annotation encoding="application/x-tex">i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6595em;"></span><span class="mord mathnormal">i</span></span></span></span>.</span></li>
+              <li><strong>for</strong> <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">m=1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span></span> to <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>M</mi></mrow><annotation encoding="application/x-tex">M</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.10903em;">M</span></span></span></span></span> <strong>do</strong></li>
+              <li class="indented"><span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mstyle mathcolor="#0072B2"><msup><mi>W</mi><mo lspace="0em" rspace="0em">+</mo></msup></mstyle><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>←</mo><mrow><mi mathvariant="normal">s</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">f</mi><mi mathvariant="normal">t</mi><mi mathvariant="normal">m</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">x</mi></mrow><mtext> ⁣</mtext><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><mo>−</mo><mstyle mathcolor="#009E73"><msub><mi>d</mi><mi>κ</mi></msub></mstyle><mo stretchy="false">(</mo><msub><mstyle mathcolor="#000000"><mi mathvariant="bold">x</mi></mstyle><mi>i</mi></msub><mo separator="true">,</mo><msub><mstyle mathcolor="#0072B2"><msup><mi mathvariant="bold">y</mi><mo lspace="0em" rspace="0em">+</mo></msup></mstyle><mi>j</mi></msub><mo stretchy="false">)</mo><mi mathvariant="normal">/</mi><msub><mi>τ</mi><mi>m</mi></msub><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow><annotation encoding="application/x-tex">\Wpos_{ij} \gets \mathrm{softmax}\!\big(-\dkey(\xgen_i,\ypos_j)/\tau_m\big)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1.0574em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord" style="color:#0072B2;"><span class="mord mathnormal" style="margin-right:0.13889em;color:#0072B2;">W</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7713em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight" style="color:#0072B2;"><span class="mord mtight" style="color:#0072B2;"><span class="mord mtight" style="color:#0072B2;">+</span></span></span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.05724em;">ij</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.2em;vertical-align:-0.35em;"></span><span class="mord"><span class="mord mathrm">softmax</span></span><span class="mspace" style="margin-right:-0.1667em;"></span><span class="mord"><span class="delimsizing size1">(</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.2302em;vertical-align:-0.3802em;"></span><span class="mord" style="color:#009E73;"><span class="mord mathnormal" style="color:#009E73;">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight" style="color:#009E73;"><span class="mord mtight" style="color:#009E73;"><span class="mord mathnormal mtight" style="color:#009E73;">κ</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathbf" style="color:#000000;">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord" style="color:#0072B2;"><span class="mord mathbf" style="margin-right:0.01597em;color:#0072B2;">y</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7713em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight" style="color:#0072B2;"><span class="mord mtight" style="color:#0072B2;"><span class="mord mtight" style="color:#0072B2;">+</span></span></span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2175em;"><span style="top:-2.4559em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.05724em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3802em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mord">/</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1132em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="delimsizing size1">)</span></span></span></span></span>.</span></li>
+              <li class="indented"><span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mstyle mathcolor="#D55E00"><msup><mi>W</mi><mo lspace="0em" rspace="0em">−</mo></msup></mstyle><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>←</mo><mrow><mi mathvariant="normal">s</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">f</mi><mi mathvariant="normal">t</mi><mi mathvariant="normal">m</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">x</mi></mrow><mtext> ⁣</mtext><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><mo>−</mo><mstyle mathcolor="#009E73"><msub><mi>d</mi><mi>κ</mi></msub></mstyle><mo stretchy="false">(</mo><msub><mstyle mathcolor="#000000"><mi mathvariant="bold">x</mi></mstyle><mi>i</mi></msub><mo separator="true">,</mo><msub><mstyle mathcolor="#D55E00"><msup><mi mathvariant="bold">y</mi><mo lspace="0em" rspace="0em">−</mo></msup></mstyle><mi>j</mi></msub><mo stretchy="false">)</mo><mi mathvariant="normal">/</mi><msub><mi>τ</mi><mi>m</mi></msub><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow><annotation encoding="application/x-tex">\Wneg_{ij} \gets \mathrm{softmax}\!\big(-\dkey(\xgen_i,\yneg_j)/\tau_m\big)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1.0574em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord" style="color:#D55E00;"><span class="mord mathnormal" style="margin-right:0.13889em;color:#D55E00;">W</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7713em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight" style="color:#D55E00;"><span class="mord mtight" style="color:#D55E00;"><span class="mord mtight" style="color:#D55E00;">−</span></span></span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.05724em;">ij</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.2em;vertical-align:-0.35em;"></span><span class="mord"><span class="mord mathrm">softmax</span></span><span class="mspace" style="margin-right:-0.1667em;"></span><span class="mord"><span class="delimsizing size1">(</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.2302em;vertical-align:-0.3802em;"></span><span class="mord" style="color:#009E73;"><span class="mord mathnormal" style="color:#009E73;">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight" style="color:#009E73;"><span class="mord mtight" style="color:#009E73;"><span class="mord mathnormal mtight" style="color:#009E73;">κ</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathbf" style="color:#000000;">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord" style="color:#D55E00;"><span class="mord mathbf" style="margin-right:0.01597em;color:#D55E00;">y</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7713em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight" style="color:#D55E00;"><span class="mord mtight" style="color:#D55E00;"><span class="mord mtight" style="color:#D55E00;">−</span></span></span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2175em;"><span style="top:-2.4559em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.05724em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3802em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mord">/</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1132em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="delimsizing size1">)</span></span></span></span></span>.</span></li>
+              <li class="indented"><span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mstyle mathcolor="#0072B2"><msup><mi>μ</mi><mo lspace="0em" rspace="0em">+</mo></msup></mstyle><mi>i</mi></msub><mo>←</mo><msub><mo>∑</mo><mi>j</mi></msub><msub><mstyle mathcolor="#0072B2"><msup><mi>W</mi><mo lspace="0em" rspace="0em">+</mo></msup></mstyle><mrow><mi>i</mi><mi>j</mi></mrow></msub><msub><mstyle mathcolor="#0072B2"><msup><mi mathvariant="bold">y</mi><mo lspace="0em" rspace="0em">+</mo></msup></mstyle><mi>j</mi></msub><mo separator="true">,</mo><mspace width="1em"/><msub><mstyle mathcolor="#D55E00"><msup><mi>μ</mi><mo lspace="0em" rspace="0em">−</mo></msup></mstyle><mi>i</mi></msub><mo>←</mo><msub><mo>∑</mo><mi>j</mi></msub><msub><mstyle mathcolor="#D55E00"><msup><mi>W</mi><mo lspace="0em" rspace="0em">−</mo></msup></mstyle><mrow><mi>i</mi><mi>j</mi></mrow></msub><msub><mstyle mathcolor="#D55E00"><msup><mi mathvariant="bold">y</mi><mo lspace="0em" rspace="0em">−</mo></msup></mstyle><mi>j</mi></msub></mrow><annotation encoding="application/x-tex">\mupos_i \gets \sum_j \Wpos_{ij}\ypos_j,\quad \muneg_i \gets \sum_j \Wneg_{ij}\yneg_j</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1.0155em;vertical-align:-0.2441em;"></span><span class="mord"><span class="mord" style="color:#0072B2;"><span class="mord mathnormal" style="color:#0072B2;">μ</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7713em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight" style="color:#0072B2;"><span class="mord mtight" style="color:#0072B2;"><span class="mord mtight" style="color:#0072B2;">+</span></span></span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2175em;"><span style="top:-2.4559em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2441em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.2071em;vertical-align:-0.4358em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.162em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.05724em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4358em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord" style="color:#0072B2;"><span class="mord mathnormal" style="margin-right:0.13889em;color:#0072B2;">W</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7713em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight" style="color:#0072B2;"><span class="mord mtight" style="color:#0072B2;"><span class="mord mtight" style="color:#0072B2;">+</span></span></span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.05724em;">ij</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord" style="color:#0072B2;"><span class="mord mathbf" style="margin-right:0.01597em;color:#0072B2;">y</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7713em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight" style="color:#0072B2;"><span class="mord mtight" style="color:#0072B2;"><span class="mord mtight" style="color:#0072B2;">+</span></span></span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2175em;"><span style="top:-2.4559em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.05724em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3802em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:1em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord" style="color:#D55E00;"><span class="mord mathnormal" style="color:#D55E00;">μ</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7713em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight" style="color:#D55E00;"><span class="mord mtight" style="color:#D55E00;"><span class="mord mtight" style="color:#D55E00;">−</span></span></span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2175em;"><span style="top:-2.4559em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2441em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.2071em;vertical-align:-0.4358em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.162em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.05724em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4358em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord" style="color:#D55E00;"><span class="mord mathnormal" style="margin-right:0.13889em;color:#D55E00;">W</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7713em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight" style="color:#D55E00;"><span class="mord mtight" style="color:#D55E00;"><span class="mord mtight" style="color:#D55E00;">−</span></span></span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.05724em;">ij</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord" style="color:#D55E00;"><span class="mord mathbf" style="margin-right:0.01597em;color:#D55E00;">y</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7713em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight" style="color:#D55E00;"><span class="mord mtight" style="color:#D55E00;"><span class="mord mtight" style="color:#D55E00;">−</span></span></span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2175em;"><span style="top:-2.4559em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.05724em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3802em;"><span></span></span></span></span></span></span></span></span></span>.</span></li>
+              <li class="indented"><span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mi>i</mi></msub><mo>←</mo><msub><mi>V</mi><mi>i</mi></msub><mo>+</mo><mfrac><mn>1</mn><mi>M</mi></mfrac><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><msub><mstyle mathcolor="#0072B2"><msup><mi>μ</mi><mo lspace="0em" rspace="0em">+</mo></msup></mstyle><mi>i</mi></msub><mo>−</mo><msub><mstyle mathcolor="#D55E00"><msup><mi>μ</mi><mo lspace="0em" rspace="0em">−</mo></msup></mstyle><mi>i</mi></msub><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow><annotation encoding="application/x-tex">V_i \gets V_i + \frac{1}{M}\big(\mupos_i - \muneg_i\big)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.22222em;">V</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.2222em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.22222em;">V</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.2222em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.2em;vertical-align:-0.35em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8451em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.10903em;">M</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.394em;"><span class="pstrut" style="height:3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.345em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mord"><span class="delimsizing size1">(</span></span><span class="mord"><span class="mord" style="color:#0072B2;"><span class="mord mathnormal" style="color:#0072B2;">μ</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7713em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight" style="color:#0072B2;"><span class="mord mtight" style="color:#0072B2;"><span class="mord mtight" style="color:#0072B2;">+</span></span></span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2175em;"><span style="top:-2.4559em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2441em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.2em;vertical-align:-0.35em;"></span><span class="mord"><span class="mord" style="color:#D55E00;"><span class="mord mathnormal" style="color:#D55E00;">μ</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7713em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight" style="color:#D55E00;"><span class="mord mtight" style="color:#D55E00;"><span class="mord mtight" style="color:#D55E00;">−</span></span></span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2175em;"><span style="top:-2.4559em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2441em;"><span></span></span></span></span></span></span><span class="mord"><span class="delimsizing size1">)</span></span></span></span></span>.</span></li>
+              <li><strong>end for</strong></li>
+              <li><span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mi>i</mi></msub><mo>←</mo><mi>M</mi><mo>⊙</mo><msub><mi>V</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">V_i \gets M \odot V_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.22222em;">V</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.2222em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.10903em;">M</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⊙</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.22222em;">V</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.2222em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>.</span> // constraint-aware drift</li>
+              <li><span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover accent="true"><mi>x</mi><mo stretchy="true">~</mo></mover><mi>i</mi></msub><mo>←</mo><msub><mi mathvariant="script">C</mi><msub><mi>c</mi><mi>i</mi></msub></msub><mtext> ⁣</mtext><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><mrow><mi mathvariant="normal">s</mi><mi mathvariant="normal">g</mi></mrow><mo stretchy="false">(</mo><msub><mstyle mathcolor="#000000"><mi mathvariant="bold">x</mi></mstyle><mi>i</mi></msub><mo>+</mo><msub><mi>V</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow><annotation encoding="application/x-tex">\widetilde{x}_i \gets \mathcal{C}_{c_i}\!\big(\mathrm{sg}(\xgen_i + V_i)\big)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8406em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6906em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">x</span></span><span class="svg-align" style="width:calc(100% - 0.0556em);margin-left:0.0556em;top:-3.4306em;"><span class="pstrut" style="height:3em;"></span><span style="height:0.26em;"><svg xmlns="http://www.w3.org/2000/svg" width="100%" height="0.26em" viewBox="0 0 600 260" preserveAspectRatio="none"><path d="M200 55.538c-77 0-168 73.953-177 73.953-3 0-7
+-2.175-9-5.437L2 97c-1-2-2-4-2-6 0-4 2-7 5-9l20-12C116 12 171 0 207 0c86 0
+ 114 68 191 68 78 0 168-68 177-68 4 0 7 2 9 5l12 19c1 2.175 2 4.35 2 6.525 0
+ 4.35-2 7.613-5 9.788l-19 13.05c-92 63.077-116.937 75.308-183 76.128
+-68.267.847-113-73.952-191-73.952z"/></svg></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.2em;vertical-align:-0.35em;"></span><span class="mord"><span class="mord mathcal" style="margin-right:0.05834em;">C</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0583em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3281em;"><span style="top:-2.357em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2501em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:-0.1667em;"></span><span class="mord"><span class="delimsizing size1">(</span></span><span class="mord"><span class="mord mathrm" style="margin-right:0.01389em;">sg</span></span><span class="mopen">(</span><span class="mord"><span class="mord mathbf" style="color:#000000;">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.2em;vertical-align:-0.35em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.22222em;">V</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.2222em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mord"><span class="delimsizing size1">)</span></span></span></span></span>.</span></li>
+              <li><span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi mathvariant="normal">Δ</mi><mrow><mi>i</mi><mo separator="true">,</mo><mi>t</mi></mrow><mi>s</mi></msubsup><mo>←</mo><msub><mstyle mathcolor="#000000"><mi mathvariant="bold">x</mi></mstyle><mi>i</mi></msub><mo stretchy="false">[</mo><mi>t</mi><mo separator="true">,</mo><mn>0</mn><mo lspace="0em" rspace="0em">:</mo><msub><mi>d</mi><mi>s</mi></msub><mo stretchy="false">]</mo><mo>−</mo><msub><mover accent="true"><mi>x</mi><mo stretchy="true">~</mo></mover><mi>i</mi></msub><mo stretchy="false">[</mo><mi>t</mi><mo separator="true">,</mo><mn>0</mn><mo lspace="0em" rspace="0em">:</mo><msub><mi>d</mi><mi>s</mi></msub><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">\Delta^s_{i,t} \gets \xgen_i[t,0{:}d_s]-\widetilde{x}_i[t,0{:}d_s]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1.0781em;vertical-align:-0.3948em;"></span><span class="mord"><span class="mord">Δ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6644em;"><span style="top:-2.4413em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight">t</span></span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3948em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathbf" style="color:#000000;">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">[</span><span class="mord mathnormal">t</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0</span><span class="mord"><span class="mrel">:</span></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">]</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6906em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">x</span></span><span class="svg-align" style="width:calc(100% - 0.0556em);margin-left:0.0556em;top:-3.4306em;"><span class="pstrut" style="height:3em;"></span><span style="height:0.26em;"><svg xmlns="http://www.w3.org/2000/svg" width="100%" height="0.26em" viewBox="0 0 600 260" preserveAspectRatio="none"><path d="M200 55.538c-77 0-168 73.953-177 73.953-3 0-7
+-2.175-9-5.437L2 97c-1-2-2-4-2-6 0-4 2-7 5-9l20-12C116 12 171 0 207 0c86 0
+ 114 68 191 68 78 0 168-68 177-68 4 0 7 2 9 5l12 19c1 2.175 2 4.35 2 6.525 0
+ 4.35-2 7.613-5 9.788l-19 13.05c-92 63.077-116.937 75.308-183 76.128
+-68.267.847-113-73.952-191-73.952z"/></svg></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">[</span><span class="mord mathnormal">t</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0</span><span class="mord"><span class="mrel">:</span></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">]</span></span></span></span></span></li>
+              <li><span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi mathvariant="normal">Δ</mi><mrow><mi>i</mi><mo separator="true">,</mo><mi>t</mi></mrow><mi>a</mi></msubsup><mo>←</mo><msub><mstyle mathcolor="#000000"><mi mathvariant="bold">x</mi></mstyle><mi>i</mi></msub><mo stretchy="false">[</mo><mi>t</mi><mo separator="true">,</mo><msub><mi>d</mi><mi>s</mi></msub><mo lspace="0em" rspace="0em">:</mo><mi>D</mi><mo stretchy="false">]</mo><mo>−</mo><msub><mover accent="true"><mi>x</mi><mo stretchy="true">~</mo></mover><mi>i</mi></msub><mo stretchy="false">[</mo><mi>t</mi><mo separator="true">,</mo><msub><mi>d</mi><mi>s</mi></msub><mo lspace="0em" rspace="0em">:</mo><mi>D</mi><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">\Delta^a_{i,t} \gets \xgen_i[t,d_s{:}D]-\widetilde{x}_i[t,d_s{:}D]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1.0781em;vertical-align:-0.3948em;"></span><span class="mord"><span class="mord">Δ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6644em;"><span style="top:-2.4413em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight">t</span></span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">a</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3948em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathbf" style="color:#000000;">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">[</span><span class="mord mathnormal">t</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mrel">:</span></span><span class="mord mathnormal" style="margin-right:0.02778em;">D</span><span class="mclose">]</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6906em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">x</span></span><span class="svg-align" style="width:calc(100% - 0.0556em);margin-left:0.0556em;top:-3.4306em;"><span class="pstrut" style="height:3em;"></span><span style="height:0.26em;"><svg xmlns="http://www.w3.org/2000/svg" width="100%" height="0.26em" viewBox="0 0 600 260" preserveAspectRatio="none"><path d="M200 55.538c-77 0-168 73.953-177 73.953-3 0-7
+-2.175-9-5.437L2 97c-1-2-2-4-2-6 0-4 2-7 5-9l20-12C116 12 171 0 207 0c86 0
+ 114 68 191 68 78 0 168-68 177-68 4 0 7 2 9 5l12 19c1 2.175 2 4.35 2 6.525 0
+ 4.35-2 7.613-5 9.788l-19 13.05c-92 63.077-116.937 75.308-183 76.128
+-68.267.847-113-73.952-191-73.952z"/></svg></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">[</span><span class="mord mathnormal">t</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mrel">:</span></span><span class="mord mathnormal" style="margin-right:0.02778em;">D</span><span class="mclose">]</span></span></span></span></span></li>
+              <li><span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="script">L</mi><mo>←</mo><msub><mo>∑</mo><mrow><mi>i</mi><mo separator="true">,</mo><mi>t</mi></mrow></msub><mo fence="false" stretchy="true" minsize="1.8em" maxsize="1.8em">(</mo><msub><mi>λ</mi><mi>s</mi></msub><mo stretchy="false">∥</mo><msubsup><mi mathvariant="normal">Δ</mi><mrow><mi>i</mi><mo separator="true">,</mo><mi>t</mi></mrow><mi>s</mi></msubsup><msubsup><mo stretchy="false">∥</mo><mn>2</mn><mn>2</mn></msubsup><mo>+</mo><msub><mi>λ</mi><mi>a</mi></msub><mo stretchy="false">∥</mo><msubsup><mi mathvariant="normal">Δ</mi><mrow><mi>i</mi><mo separator="true">,</mo><mi>t</mi></mrow><mi>a</mi></msubsup><msubsup><mo stretchy="false">∥</mo><mn>2</mn><mn>2</mn></msubsup><mo fence="false" stretchy="true" minsize="1.8em" maxsize="1.8em">)</mo></mrow><annotation encoding="application/x-tex">\mathcal{L} \gets \sum_{i,t}\Big(\lambda_s\lVert \Delta^s_{i,t}\rVert_2^2 + \lambda_a\lVert \Delta^a_{i,t}\rVert_2^2\Big)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathcal">L</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.8em;vertical-align:-0.65em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.162em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight">t</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4358em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="delimsizing size2">(</span></span><span class="mord"><span class="mord mathnormal">λ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">∥</span><span class="mord"><span class="mord">Δ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6644em;"><span style="top:-2.4413em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight">t</span></span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3948em;"><span></span></span></span></span></span></span><span class="mclose"><span class="mclose">∥</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-2.4519em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2481em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.8em;vertical-align:-0.65em;"></span><span class="mord"><span class="mord mathnormal">λ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">a</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">∥</span><span class="mord"><span class="mord">Δ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6644em;"><span style="top:-2.4413em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight">t</span></span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">a</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3948em;"><span></span></span></span></span></span></span><span class="mclose"><span class="mclose">∥</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-2.4519em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2481em;"><span></span></span></span></span></span></span><span class="mord"><span class="delimsizing size2">)</span></span></span></span></span></span></li>
+              <li>Update <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ψ</mi></mrow><annotation encoding="application/x-tex">\psi</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.03588em;">ψ</span></span></span></span></span> by SGD on <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="script">L</mi></mrow><annotation encoding="application/x-tex">\mathcal{L}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathcal">L</span></span></span></span>.</span></li>
+            </ol>
+          </div>
+        </details>
+        <details class="algorithm">
+          <summary><span class="algorithm-summary"><span class="detail-index">Algorithm 2:</span> <span class="algorithm-caption">Receding-horizon planning with KDP</span></span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+          <div class="algorithm-body" role="region" aria-label="Algorithm 2: Receding-horizon planning with KDP" tabindex="0">
+            <p class="algorithm-input"><strong>Input:</strong> Current context <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>c</mi></mrow><annotation encoding="application/x-tex">c</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">c</span></span></span></span>;</span> generator <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>g</mi><mi>ψ</mi></msub></mrow><annotation encoding="application/x-tex">g_\psi</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7167em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.03588em;">g</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.03588em;">ψ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span>;</span> number of candidates <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>K</mi></mrow><annotation encoding="application/x-tex">K</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.07153em;">K</span></span></span></span>;</span> optional scorer <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>J</mi><mi>ϕ</mi></msub></mrow><annotation encoding="application/x-tex">J_\phi</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.09618em;">J</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0962em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">ϕ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span>.</span></p>
+            <ol class="algorithm-lines">
+              <li>Sample <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>z</mi><mn>1</mn></msub><mo separator="true">,</mo><mo>…</mo><mo separator="true">,</mo><msub><mi>z</mi><mi>K</mi></msub><mo>∼</mo><mi mathvariant="script">N</mi><mo stretchy="false">(</mo><mn>0</mn><mo separator="true">,</mo><mi>I</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">z_1,\dots,z_K \sim \mathcal{N}(0,I)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.04398em;">z</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.044em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner">…</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.04398em;">z</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.044em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.07153em;">K</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∼</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathcal" style="margin-right:0.14736em;">N</span><span class="mopen">(</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.07847em;">I</span><span class="mclose">)</span></span></span></span>.</span></li>
+              <li>Generate candidates: <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mover accent="true"><mi>x</mi><mo>^</mo></mover><mrow><mo stretchy="false">(</mo><mi>k</mi><mo stretchy="false">)</mo></mrow></msup><mo>←</mo><msub><mi mathvariant="script">C</mi><mi>c</mi></msub><mo stretchy="false">(</mo><msub><mi>g</mi><mi>ψ</mi></msub><mo stretchy="false">(</mo><msub><mi>z</mi><mi>k</mi></msub><mo separator="true">,</mo><mi>c</mi><mo stretchy="false">)</mo><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\hat{x}^{(k)} \gets \mathcal{C}_c(g_\psi(z_k,c))</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.888em;"></span><span class="mord"><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">x</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.2222em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.888em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight" style="margin-right:0.03148em;">k</span><span class="mclose mtight">)</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathcal" style="margin-right:0.05834em;">C</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0583em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">c</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.03588em;">g</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.03588em;">ψ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.04398em;">z</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.044em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.03148em;">k</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">c</span><span class="mclose">))</span></span></span></span></span> for <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><mo>=</mo><mn>1</mn><mo separator="true">,</mo><mo>…</mo><mo separator="true">,</mo><mi>K</mi></mrow><annotation encoding="application/x-tex">k=1,\dots,K</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.03148em;">k</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord">1</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner">…</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.07153em;">K</span></span></span></span>.</span></li>
+              <li><strong>if</strong> <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>J</mi><mi>ϕ</mi></msub></mrow><annotation encoding="application/x-tex">J_\phi</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.09618em;">J</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0962em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">ϕ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span></span> is available <strong>then</strong></li>
+              <li class="indented">Select <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mover accent="true"><mi>x</mi><mo>^</mo></mover><mo lspace="0em" rspace="0em">∗</mo></msup><mo>←</mo><mi>arg</mi><mo>⁡</mo><msub><mrow><mi>max</mi><mo>⁡</mo></mrow><mi>k</mi></msub><msub><mi>J</mi><mi>ϕ</mi></msub><mo stretchy="false">(</mo><msup><mover accent="true"><mi>x</mi><mo>^</mo></mover><mrow><mo stretchy="false">(</mo><mi>k</mi><mo stretchy="false">)</mo></mrow></msup><mo separator="true">,</mo><mi>c</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\hat{x}^{*} \gets \arg\max_k J_\phi(\hat{x}^{(k)},c)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord"><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">x</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.2222em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6887em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">∗</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.1741em;vertical-align:-0.2861em;"></span><span class="mop">ar<span style="margin-right:0.01389em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop"><span class="mop">max</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.03148em;">k</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.09618em;">J</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0962em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">ϕ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">x</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.2222em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.888em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight" style="margin-right:0.03148em;">k</span><span class="mclose mtight">)</span></span></span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">c</span><span class="mclose">)</span></span></span></span>.</span></li>
+              <li><strong>else</strong></li>
+              <li class="indented">Select <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mover accent="true"><mi>x</mi><mo>^</mo></mover><mo lspace="0em" rspace="0em">∗</mo></msup><mo>←</mo><msup><mover accent="true"><mi>x</mi><mo>^</mo></mover><mrow><mo stretchy="false">(</mo><mn>1</mn><mo stretchy="false">)</mo></mrow></msup></mrow><annotation encoding="application/x-tex">\hat{x}^{*} \gets \hat{x}^{(1)}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord"><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">x</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.2222em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6887em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">∗</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.888em;"></span><span class="mord"><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">x</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.2222em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.888em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mtight">1</span><span class="mclose mtight">)</span></span></span></span></span></span></span></span></span></span></span></span>.</span></li>
+              <li><strong>end if</strong></li>
+              <li>Execute <span class="algorithm-math"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>←</mo><msup><mover accent="true"><mi>x</mi><mo>^</mo></mover><mo lspace="0em" rspace="0em">∗</mo></msup><mo stretchy="false">[</mo><mn>0</mn><mo separator="true">,</mo><msub><mi>d</mi><mi>s</mi></msub><mo lspace="0em" rspace="0em">:</mo><mi>D</mi><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">a \gets \hat{x}^{*}[0,d_s{:}D]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">x</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.2222em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6887em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">∗</span></span></span></span></span></span></span></span></span><span class="mopen">[</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mrel">:</span></span><span class="mord mathnormal" style="margin-right:0.02778em;">D</span><span class="mclose">]</span></span></span></span></span> and repeat at the next control cycle.</li>
+            </ol>
+          </div>
+        </details></div>
+        <!-- END GENERATED ALGORITHMS -->
+      </section>
+      <section class="paper-section" id="results" aria-labelledby="results-title">
+        <div class="section-heading"><span class="section-number">03</span><h2 id="results-title">Quantitative results</h2><span class="section-note">KDP highlighted in pink</span></div>
+        <div class="result-tabs" aria-label="Results by domain" hidden>
+          <button type="button" id="tab-locomotion" data-panel="panel-locomotion">Locomotion</button><button type="button" id="tab-planning" data-panel="panel-planning">Long-horizon planning</button><button type="button" id="tab-manipulation" data-panel="panel-manipulation">Dexterous manipulation</button><button type="button" id="tab-hardware" data-panel="panel-hardware">Real-world hardware</button>
         </div>
-    </div>
-
-    <div class="row">
-        <div class="col-md-12">
-            <h1>Overview</h1>
-        </div>
-        <div class="col-md-12">
-            <ul>
-                <li>
-                    <span class="modpink">Keyed Drifting Policies (KDP)</span> is a simple and effective one-step trajectory planning method for offline RL and robotics, designed to recover diffusion-like planning behavior without the expensive iterative denoising loop.
-                </li>
-                <li>
-                    <span class="modpink">KDP is conditioning-aware.</span> Rather than matching trajectories in the full high-dimensional window space, KDP forms neighborhoods in a compact key space aligned with the condition (for example, the current state), which avoids collapse toward average, inert trajectories.
-                </li>
-                <li>
-                    <span class="modpink">KDP is trained by drift-based refinement.</span> It pulls generated trajectories toward condition-matched dataset windows and repels them from nearby generated samples, using a stop-gradient drifted target to amortize refinement into the generator during training.
-                </li>
-                <li>
-                    <span class="modpink">KDP is fast and performant.</span> At inference, it generates a full trajectory window in a single forward pass, preserving multimodal candidate planning while substantially reducing planning latency compared with diffusion sampling.
-                </li>
-            </ul>
-        </div>
-    </div>
-
-    <div class="row">
-        <div class="col-md-12">
-            <hr>
-            <h1>Challenge</h1>
-        </div>
-        <div class="col-md-12 text-center" style="margin-bottom: 20px;">
-            <img src="challenge.gif" alt="Challenge visualization" style="width: 80%; max-width: 100%; border-radius: 8px;">
-        </div>
-        <div class="col-md-12">
-            <ul>
-                <li>
-                    <b>Diffusion trajectory planners are expressive but too slow for real-time control.</b>
-                    In receding-horizon planning, each control step may require \(T\) sequential denoising steps for every candidate trajectory, so latency grows quickly and can make closed-loop planning brittle under tight compute budgets.
-                </li>
-                <li>
-                    <b>One-step conditional trajectory generation is easy to get wrong.</b>
-                    If we naively match trajectories in the full high-dimensional window space, distances are dominated by unconstrained future dimensions, which pulls samples toward average trajectories, collapses diversity, and leads to near-static behavior instead of useful condition-consistent plans.
-                </li>
-            </ul>
-        </div>
-        <div class="col-md-12" style="margin-top: 20px;">
-            <div style="border: 2px solid #E75480; border-radius: 10px; padding: 25px 30px; background-color: rgba(231, 84, 128, 0.05);">
-                <span class="modpink" style="font-size: 1.3em;">Key observation: Conditional trajectory generation requires a conditioning-aware notion of neighborhood.</span>
-            </div>
-        </div>
-    </div>
-
-    <div class="row">
-        <div class="col-md-12">
-            <hr>
-            <h1>Abstract</h1>
-        </div>
-        <div class="col-md-12">
-            <p>
-                Diffusion-based trajectory planners can synthesize rich, multimodal action sequences for offline reinforcement learning, but their iterative denoising incurs substantial inference-time cost, making closed-loop planning slow under tight compute budgets. We study the problem of achieving diffusion-like trajectory planning behavior with one-step inference, while retaining the ability to sample diverse candidate plans and condition on the current state in a receding-horizon control loop. Our key observation is that conditional trajectory generation fails under na&iuml;ve distribution-matching objectives when the similarity measure used to align generated trajectories with the dataset is dominated by unconstrained future dimensions. In practice, this causes attraction toward average trajectories, collapses action diversity, and yields near-static behavior. Our key insight is that conditional generative planning requires a conditioning-aware notion of neighborhood: trajectory updates should be computed using distances in a compact key space that reflects the condition, while still applying updates in the full trajectory space. Building on this, we introduce <img src="key.png" alt="key" class="key-icon"> <span class="modpink">Keyed Drifting Policies</span> (KDP), a one-step trajectory generator trained with a drift-field objective that attracts generated trajectories toward condition-matched dataset windows and repels them from nearby generated samples, using a stop-gradient drifted target to amortize iterative refinement into training. At inference, the resulting policy produces a full trajectory window in a single forward pass. Across standard RL benchmarks and real-time hardware deployments, KDP achieves strong performance with one-step inference and substantially lower planning latency than diffusion sampling.
-            </p>
-        </div>
-    </div>
-
-    <div class="row">
-        <div class="col-md-12">
-            <hr>
-            <h1>Algorithm</h1>
-        </div>
-        <div class="col-md-12 text-center" style="margin-bottom: 20px;">
-            <img src="arch-drift.png" alt="KDP architecture" style="width: 90%; max-width: 100%;">
-        </div>
-        <div class="col-md-12">
-            <a data-toggle="collapse" href="#alg-training" aria-expanded="false" aria-controls="alg-training">
-                <h3 class="top10" style="color: #E75480; cursor: pointer;">
-                    Click to see the full KDP training algorithm
-                </h3>
-            </a>
-            <div class="collapse" id="alg-training">
-                <div class="col-md-8 col-md-offset-2" style="margin-top: 10px; margin-bottom: 20px;">
-                    <img src="alg1.png" style="width: 100%;" alt="KDP training algorithm">
-                </div>
-            </div>
-        </div>
-        <div class="col-md-12">
-            <a data-toggle="collapse" href="#alg-planning" aria-expanded="false" aria-controls="alg-planning">
-                <h3 class="top10" style="color: #E75480; cursor: pointer;">
-                    Click to see full algorithm for receding-horizon planning with KDP
-                </h3>
-            </a>
-            <div class="collapse" id="alg-planning">
-                <div class="col-md-8 col-md-offset-2" style="margin-top: 10px; margin-bottom: 20px;">
-                    <img src="alg2.png" style="width: 100%;" alt="Receding-horizon planning algorithm">
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="row">
-        <div class="col-md-12">
-            <hr>
-            <h1>Quantitative Results</h1>
-        </div>
-    </div>
-
-    <!-- Short-horizon continuous control -->
-    <div class="row">
-        <div class="col-md-12">
-            <h2>Short-horizon continuous control</h2>
-        </div>
-        <div class="col-md-12">
-            <div class="tables-side-by-side">
-                <div class="table-scroll" style="flex: 1.4;">
-                    <table class="result-table">
-                        <caption>TABLE I: Performance in short horizon control on D4RL Locomotion (ME=Medium-Expert, M=Medium).</caption>
+        <p class="table-scroll-hint">Scroll within a table to see all columns.</p>
+        <div class="results-panel" id="panel-locomotion"><h3 class="panel-title">Short-horizon continuous control</h3><div class="tables-grid locomotion-tables"><div class="table-scroll" role="region" aria-labelledby="table-caption-1" tabindex="0"><table class="result-table">
+                        <caption id="table-caption-1">Table 1. Short-horizon control on D4RL locomotion. ME: medium-expert; M: medium. Higher scores are better; fewer sequential network evaluations (NFE) are better.</caption>
                         <thead>
-                            <tr>
-                                <th></th>
-                                <th colspan="2">HalfCheetah</th>
-                                <th colspan="2">Hopper</th>
-                                <th colspan="2">Walker2D</th>
-                                <th>Avg&uarr;</th>
-                                <th>NFE&darr;</th>
+<tr>
+                                <th scope="col" rowspan="2">Method</th>
+                                <th scope="colgroup" colspan="2">HalfCheetah</th>
+                                <th scope="colgroup" colspan="2">Hopper</th>
+                                <th scope="colgroup" colspan="2">Walker2D</th>
+                                <th scope="col" rowspan="2">Avg&uarr;</th>
+                                <th scope="col" rowspan="2">NFE&darr;</th>
                             </tr>
-                            <tr>
-                                <th></th>
-                                <th>ME</th><th>M</th>
-                                <th>ME</th><th>M</th>
-                                <th>ME</th><th>M</th>
-                                <th></th><th></th>
+<tr>
+
+                                <th scope="col">ME</th><th scope="col">M</th>
+                                <th scope="col">ME</th><th scope="col">M</th>
+                                <th scope="col">ME</th><th scope="col">M</th>
+
                             </tr>
-                        </thead>
+</thead>
                         <tbody>
-                            <tr><td colspan="9" class="section-header"><td></td></tr>
+
                             <tr class="section-header"><td colspan="9"><i>Offline selection</i></td></tr>
-                            <tr><td>BC</td><td>55.2</td><td>42.6</td><td>52.5</td><td>52.9</td><td>107.5</td><td>75.3</td><td>64.3</td><td>&ndash;</td></tr>
-                            <tr><td>CQL</td><td>91.6</td><td>44.0</td><td>105.4</td><td>58.5</td><td>108.8</td><td>72.5</td><td>80.1</td><td>&ndash;</td></tr>
-                            <tr><td>IQL</td><td>86.7</td><td>47.4</td><td>91.5</td><td>66.3</td><td>109.6</td><td>78.3</td><td>80.0</td><td>&ndash;</td></tr>
-                            <tr><td>DT</td><td>86.8</td><td>42.6</td><td>107.6</td><td>67.6</td><td>108.1</td><td>74.0</td><td>81.1</td><td>&ndash;</td></tr>
-                            <tr><td>TT</td><td>95.0</td><td>46.9</td><td>110.0</td><td>61.1</td><td>101.9</td><td>79.0</td><td>82.3</td><td>&ndash;</td></tr>
-                            <tr><td>MOPO</td><td>63.3</td><td>42.3</td><td>23.7</td><td>28.0</td><td>44.6</td><td>17.8</td><td>36.6</td><td>&ndash;</td></tr>
-                            <tr><td>MOReL</td><td>53.3</td><td>42.1</td><td>108.7</td><td><b>95.4</b></td><td>95.6</td><td>77.8</td><td>78.8</td><td>&ndash;</td></tr>
-                            <tr><td>MBOP</td><td><b>105.9</b></td><td>44.6</td><td>55.1</td><td>48.8</td><td>70.2</td><td>41.0</td><td>60.9</td><td>&ndash;</td></tr>
+                            <tr><th scope="row">BC</th><td>55.2</td><td>42.6</td><td>52.5</td><td>52.9</td><td>107.5</td><td>75.3</td><td>64.3</td><td>&ndash;</td></tr>
+                            <tr><th scope="row">CQL</th><td>91.6</td><td>44.0</td><td>105.4</td><td>58.5</td><td>108.8</td><td>72.5</td><td>80.1</td><td>&ndash;</td></tr>
+                            <tr><th scope="row">IQL</th><td>86.7</td><td>47.4</td><td>91.5</td><td>66.3</td><td>109.6</td><td>78.3</td><td>80.0</td><td>&ndash;</td></tr>
+                            <tr><th scope="row">DT</th><td>86.8</td><td>42.6</td><td>107.6</td><td>67.6</td><td>108.1</td><td>74.0</td><td>81.1</td><td>&ndash;</td></tr>
+                            <tr><th scope="row">TT</th><td>95.0</td><td>46.9</td><td>110.0</td><td>61.1</td><td>101.9</td><td>79.0</td><td>82.3</td><td>&ndash;</td></tr>
+                            <tr><th scope="row">MOPO</th><td>63.3</td><td>42.3</td><td>23.7</td><td>28.0</td><td>44.6</td><td>17.8</td><td>36.6</td><td>&ndash;</td></tr>
+                            <tr><th scope="row">MOReL</th><td>53.3</td><td>42.1</td><td>108.7</td><td><b>95.4</b></td><td>95.6</td><td>77.8</td><td>78.8</td><td>&ndash;</td></tr>
+                            <tr><th scope="row">MBOP</th><td><b>105.9</b></td><td>44.6</td><td>55.1</td><td>48.8</td><td>70.2</td><td>41.0</td><td>60.9</td><td>&ndash;</td></tr>
                             <tr class="section-header"><td colspan="9"><i>Generative trajectory planners</i></td></tr>
-                            <tr><td>DQL</td><td>96.8</td><td><b>69.1</b></td><td><b>111.1</b></td><td>90.5</td><td>110.1</td><td>87.0</td><td><b>91.1</b></td><td>5</td></tr>
-                            <tr><td>CAC</td><td>84.3</td><td><b>69.1</b></td><td>100.4</td><td>80.7</td><td><b>110.4</b></td><td>83.1</td><td>88.0</td><td>2</td></tr>
-                            <tr><td>CBC</td><td>32.7</td><td>31.0</td><td>90.6</td><td>71.7</td><td><b>110.4</b></td><td>83.1</td><td>69.9</td><td>2</td></tr>
-                            <tr><td>Diffuser</td><td>88.9</td><td>42.8</td><td>103.3</td><td>74.3</td><td>106.9</td><td>79.6</td><td>82.6</td><td>20</td></tr>
-                            <tr class="kdp-row rule-above"><td><img src="key.png" class="key-icon"> <b>KDP</b></td><td>92.5</td><td>62.1</td><td>103.6</td><td>90.3</td><td>108.5</td><td><b>87.2</b></td><td>90.7</td><td><b>1</b></td></tr>
+                            <tr><th scope="row">DQL</th><td>96.8</td><td><b>69.1</b></td><td><b>111.1</b></td><td>90.5</td><td>110.1</td><td>87.0</td><td><b>91.1</b></td><td>5</td></tr>
+                            <tr><th scope="row">CAC</th><td>84.3</td><td><b>69.1</b></td><td>100.4</td><td>80.7</td><td><b>110.4</b></td><td>83.1</td><td>88.0</td><td>2</td></tr>
+                            <tr><th scope="row">CBC</th><td>32.7</td><td>31.0</td><td>90.6</td><td>71.7</td><td><b>110.4</b></td><td>83.1</td><td>69.9</td><td>2</td></tr>
+                            <tr><th scope="row">Diffuser</th><td>88.9</td><td>42.8</td><td>103.3</td><td>74.3</td><td>106.9</td><td>79.6</td><td>82.6</td><td>20</td></tr>
+                            <tr class="kdp-row rule-above"><th scope="row"> <b>KDP</b></th><td>92.5</td><td>62.1</td><td>103.6</td><td>90.3</td><td>108.5</td><td><b>87.2</b></td><td>90.7</td><td><b>1</b></td></tr>
                         </tbody>
-                    </table>
-                </div>
-                <div class="table-scroll">
-                    <table class="result-table">
-                        <caption>TABLE II: Analysis of planning cost. Hardware: 1xNVIDIA A100. (D=Diffuser, UR=Unranked, R=Ranked).</caption>
+                    </table></div><div class="cost-column"><div class="table-scroll" role="region" aria-labelledby="table-caption-2" tabindex="0"><table class="result-table">
+                        <caption id="table-caption-2">Table 2. Planning cost on one NVIDIA A100. D: Diffuser; UR: unranked; R: ranked. PL and E2E latency are in milliseconds per step.</caption>
                         <thead>
                             <tr>
-                                <th>Method</th>
-                                <th>NFE&darr;</th>
-                                <th>BEF&darr;</th>
-                                <th>PL</th>
-                                <th>E2E</th>
+                                <th scope="col">Method</th>
+                                <th scope="col">NFE&darr;</th>
+                                <th scope="col">BEF&darr;</th>
+                                <th scope="col">PL</th>
+                                <th scope="col">E2E</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr><td>BC</td><td><b>1</b></td><td><b>1</b></td><td><b>1.01</b></td><td><b>1.22</b></td></tr>
-                            <tr><td>D-UR(<i>K</i>=1, <i>T</i>=20)</td><td>20</td><td>20</td><td>149.32</td><td>149.51</td></tr>
-                            <tr><td>D-R(<i>K</i>=16, <i>T</i>=20)</td><td>20</td><td>320</td><td>172.16</td><td>172.34</td></tr>
-                            <tr><td>D-R(<i>K</i>=64, <i>T</i>=20)</td><td>20</td><td>1280</td><td>279.98</td><td>280.03</td></tr>
-                            <tr class="kdp-row rule-above"><td><img src="key.png" class="key-icon"> <b>KDP-UR</b>(<i>K</i>=1)</td><td>1</td><td>1</td><td>1.98</td><td>2.11</td></tr>
-                            <tr class="kdp-row"><td><img src="key.png" class="key-icon"> <b>KDP-R</b>(<i>K</i>=16)</td><td>1</td><td>32</td><td>3.97</td><td>4.10</td></tr>
-                            <tr class="kdp-row"><td><img src="key.png" class="key-icon"> <b>KDP-R</b>(<i>K</i>=64)</td><td>1</td><td>128</td><td>4.76</td><td>4.96</td></tr>
+                            <tr><th scope="row">BC</th><td><b>1</b></td><td><b>1</b></td><td><b>1.01</b></td><td><b>1.22</b></td></tr>
+                            <tr><th scope="row">D-UR(<i>K</i>=1, <i>T</i>=20)</th><td>20</td><td>20</td><td>149.32</td><td>149.51</td></tr>
+                            <tr><th scope="row">D-R(<i>K</i>=16, <i>T</i>=20)</th><td>20</td><td>320</td><td>172.16</td><td>172.34</td></tr>
+                            <tr><th scope="row">D-R(<i>K</i>=64, <i>T</i>=20)</th><td>20</td><td>1280</td><td>279.98</td><td>280.03</td></tr>
+                            <tr class="kdp-row rule-above"><th scope="row"> <b>KDP-UR</b>(<i>K</i>=1)</th><td>1</td><td>1</td><td>1.98</td><td>2.11</td></tr>
+                            <tr class="kdp-row"><th scope="row"> <b>KDP-R</b>(<i>K</i>=16)</th><td>1</td><td>32</td><td>3.97</td><td>4.10</td></tr>
+                            <tr class="kdp-row"><th scope="row"> <b>KDP-R</b>(<i>K</i>=64)</th><td>1</td><td>128</td><td>4.76</td><td>4.96</td></tr>
                         </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
+                    </table></div><p class="table-note"><strong>NFE</strong> Sequential network evaluations<br><strong>BEF</strong> Batch-equivalent forwards<br><strong>PL / E2E</strong> Planning / end-to-end latency<br><strong>K / T</strong> Candidate trajectories / denoising steps</p></div></div></div>
+        <div class="results-panel" id="panel-planning"><h3 class="panel-title">Long-horizon planning &amp; objective ablations</h3><div class="tables-grid"><div class="table-scroll" role="region" aria-labelledby="table-caption-3" tabindex="0"><table class="result-table">
+                        <caption id="table-caption-3">Table 3. Long-horizon, goal-conditioned planning. UM: U-Maze; Med.: medium; Lar.: large. Planning latency (PL) is in seconds per step.</caption>
+                        <thead>
+<tr>
+                                <th scope="col" rowspan="2">Method</th>
+                                <th scope="colgroup" colspan="4">Maze2D</th>
+                                <th scope="colgroup" colspan="3">AntMaze</th>
+                            </tr>
+<tr>
 
-    <!-- Long-horizon, goal-conditioned planning -->
-    <div class="row">
-        <div class="col-md-12">
-            <h2>Long-horizon, goal-conditioned planning</h2>
-        </div>
-        <div class="col-md-12">
-            <div class="tables-side-by-side">
-                <div class="table-scroll">
-                    <table class="result-table">
-                        <caption>TABLE III: Long horizon manipulation analysis. PL is in s/step. (UM=U-Maze, Med.=Medium, Lar.=Large).</caption>
+                                <th scope="col">UM</th><th scope="col">Med.</th><th scope="col">Lar.</th><th scope="col">PL</th>
+                                <th scope="col">UM</th><th scope="col">Med.</th><th scope="col">PL</th>
+                            </tr>
+</thead>
+                        <tbody>
+                            <tr><th scope="row">CQL</th><td>5.7</td><td>5.0</td><td>12.5</td><td>&ndash;</td><td><b>84.0</b></td><td>53.7</td><td>&ndash;</td></tr>
+                            <tr><th scope="row">IQL</th><td>47.4</td><td>34.9</td><td>58.6</td><td>&ndash;</td><td>62.2</td><td><b>70.0</b></td><td>&ndash;</td></tr>
+                            <tr class="rule-above"><th scope="row">Diffuser</th><td>113.9</td><td>121.5</td><td>123.0</td><td>3.848</td><td>76.0</td><td>31.9</td><td>6.153</td></tr>
+                            <tr class="kdp-row rule-above"><th scope="row"> <b>KDP</b></th><td><b>122.3</b></td><td><b>130.4</b></td><td><b>133.0</b></td><td><b>0.031</b></td><td>81.3</td><td>67.6</td><td><b>0.052</b></td></tr>
+                        </tbody>
+                    </table></div><div class="table-scroll" role="region" aria-labelledby="table-caption-4" tabindex="0"><table class="result-table">
+                        <caption id="table-caption-4">Table 4. Training objective ablations. Locom.: locomotion; Act. div.: action diversity.</caption>
                         <thead>
                             <tr>
-                                <th>Method</th>
-                                <th colspan="4">Maze2D</th>
-                                <th colspan="3">AntMaze</th>
-                            </tr>
-                            <tr>
-                                <th></th>
-                                <th>UM</th><th>Med.</th><th>Lar.</th><th>PL</th>
-                                <th>UM</th><th>Med.</th><th>PL</th>
+                                <th scope="col">Ablation</th>
+                                <th scope="col">Locom.&uarr;</th>
+                                <th scope="col">Maze2D&uarr;</th>
+                                <th scope="col">Act. div.&uarr;</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr><td>CQL</td><td>5.7</td><td>5.0</td><td>12.5</td><td>&ndash;</td><td><b>84.0</b></td><td>53.7</td><td>&ndash;</td></tr>
-                            <tr><td>IQL</td><td>47.4</td><td>34.9</td><td>58.6</td><td>&ndash;</td><td>62.2</td><td><b>70.0</b></td><td>&ndash;</td></tr>
-                            <tr class="rule-above"><td>Diffuser</td><td>113.9</td><td>121.5</td><td>123.0</td><td>3.848</td><td>76.0</td><td>31.9</td><td>6.153</td></tr>
-                            <tr class="kdp-row rule-above"><td><img src="key.png" class="key-icon"> <b>KDP</b></td><td><b>122.3</b></td><td><b>130.4</b></td><td><b>133.0</b></td><td><b>0.031</b></td><td>81.3</td><td>67.6</td><td><b>0.052</b></td></tr>
+                            <tr class="kdp-row rule-above"><th scope="row">Full method (KDP)</th><td><b>90.7</b></td><td>128.2</td><td>0.93</td></tr>
+                            <tr><th scope="row">No keying</th><td>2.91</td><td>9.6</td><td>0.14</td></tr>
+                            <tr><th scope="row">Include self-negatives</th><td>78.08</td><td>91.3</td><td>0.93</td></tr>
+                            <tr><th scope="row">Attraction-only (no repulsion)</th><td>1.05</td><td>3.7</td><td>2.2e6</td></tr>
+                            <tr><th scope="row">No drift normalization</th><td>86.93</td><td><b>131.5</b></td><td>0.93</td></tr>
+                            <tr><th scope="row">Single &tau;</th><td><b>92.37</b></td><td>102.1</td><td>0.93</td></tr>
                         </tbody>
-                    </table>
-                </div>
-                <div class="table-scroll">
-                    <table class="result-table">
-                        <caption>TABLE IV: Training objective ablations. (Locom.=Locomotion, Act. div.=Action diversity).</caption>
+                    </table></div></div></div>
+        <div class="results-panel" id="panel-manipulation"><h3 class="panel-title">Dexterous manipulation &amp; action chunking</h3><div class="tables-grid"><div class="table-scroll" role="region" aria-labelledby="table-caption-5" tabindex="0"><table class="result-table">
+                        <caption id="table-caption-5">Table 5. Dexterous manipulation on Adroit. T is planning time in seconds.</caption>
                         <thead>
-                            <tr>
-                                <th>Ablation</th>
-                                <th>Locom.&uarr;</th>
-                                <th>Maze2D&uarr;</th>
-                                <th>Act. div.&uarr;</th>
+<tr>
+                                <th scope="col" rowspan="2">Task</th>
+                                <th scope="colgroup" colspan="2">Diffuser</th>
+                                <th scope="colgroup" colspan="2"> KDP</th>
                             </tr>
-                        </thead>
-                        <tbody>
-                            <tr class="rule-above"><td>Full method (KDP)</td><td><b>90.7</b></td><td>128.2</td><td>0.93</td></tr>
-                            <tr><td>No keying</td><td>2.91</td><td>9.6</td><td>0.14</td></tr>
-                            <tr><td>Include self-negatives</td><td>78.08</td><td>91.3</td><td>0.93</td></tr>
-                            <tr><td>Attraction-only (no repulsion)</td><td>1.05</td><td>3.7</td><td>2.2e6</td></tr>
-                            <tr><td>No drift normalization</td><td>86.93</td><td><b>131.5</b></td><td>0.93</td></tr>
-                            <tr><td>Single &tau;</td><td><b>92.37</b></td><td>102.1</td><td>0.93</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
+<tr>
 
-    <!-- Dexterous manipulation and high-DoF control -->
-    <div class="row">
-        <div class="col-md-12">
-            <h2>Dexterous manipulation and high-DoF control</h2>
-        </div>
-        <div class="col-md-12">
-            <div class="tables-side-by-side">
-                <div class="table-scroll">
-                    <table class="result-table">
-                        <caption>TABLE V: Adroit results.</caption>
+                                <th scope="col">Score</th><th scope="col">T(s)</th>
+                                <th scope="col">Score</th><th scope="col">T(s)</th>
+                            </tr>
+</thead>
+                        <tbody>
+                            <tr><th scope="row">pen-clone</th><td>10.7</td><td>1.634</td><td><b>53.4</b></td><td><b>0.020</b></td></tr>
+                            <tr><th scope="row">door-clone</th><td>56.7</td><td>1.598</td><td><b>61.8</b></td><td><b>0.024</b></td></tr>
+                            <tr><th scope="row">hammer-clone</th><td>53.1</td><td>1.532</td><td><b>79.6</b></td><td><b>0.034</b></td></tr>
+                            <tr><th scope="row">relocate-clone</th><td>56.2</td><td>1.685</td><td><b>62.8</b></td><td><b>0.036</b></td></tr>
+                        </tbody>
+                    </table></div><div class="table-scroll" role="region" aria-labelledby="table-caption-6" tabindex="0"><table class="result-table">
+                        <caption id="table-caption-6">Table 6. Action chunking. L is the number of actions executed before replanning.</caption>
                         <thead>
                             <tr>
-                                <th>Task</th>
-                                <th colspan="2">Diffuser</th>
-                                <th colspan="2"><img src="key.png" class="key-icon"> KDP</th>
-                            </tr>
-                            <tr>
-                                <th></th>
-                                <th>Score</th><th>T(s)</th>
-                                <th>Score</th><th>T(s)</th>
+                                <th scope="col">Task</th>
+                                <th scope="col"><i>L</i></th>
+                                <th scope="col">Diff.</th>
+                                <th scope="col">KDP</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr><td>pen-clone</td><td>10.7</td><td>1.634</td><td><b>53.4</b></td><td><b>0.020</b></td></tr>
-                            <tr><td>door-clone</td><td>56.7</td><td>1.598</td><td><b>61.8</b></td><td><b>0.024</b></td></tr>
-                            <tr><td>hammer-clone</td><td>53.1</td><td>1.532</td><td><b>79.6</b></td><td><b>0.034</b></td></tr>
-                            <tr><td>relocate-clone</td><td>56.2</td><td>1.685</td><td><b>62.8</b></td><td><b>0.036</b></td></tr>
+                            <tr><th scope="row">adroit-pen</th><td>1</td><td>38%</td><td class="kdp-row">57%</td></tr>
+                            <tr><th scope="row">adroit-pen</th><td>8</td><td>41%</td><td class="kdp-row">73%</td></tr>
+                            <tr><th scope="row">adroit-hammer</th><td>1</td><td>47%</td><td class="kdp-row">62%</td></tr>
+                            <tr><th scope="row">adroit-hammer</th><td>8</td><td>41%</td><td class="kdp-row">63%</td></tr>
+                            <tr><th scope="row">adroit-relocate</th><td>1</td><td>35%</td><td class="kdp-row">65%</td></tr>
+                            <tr><th scope="row">adroit-relocate</th><td>8</td><td>64%</td><td class="kdp-row">71%</td></tr>
                         </tbody>
-                    </table>
-                </div>
-                <div class="table-scroll">
-                    <table class="result-table">
-                        <caption>TABLE VI: Action chunking.</caption>
-                        <thead>
-                            <tr>
-                                <th>Task</th>
-                                <th><i>L</i></th>
-                                <th>Diff.</th>
-                                <th>KDP</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr><td>adroit-pen</td><td>1</td><td>38%</td><td class="kdp-row">57%</td></tr>
-                            <tr><td>adroit-pen</td><td>8</td><td>41%</td><td class="kdp-row">73%</td></tr>
-                            <tr><td>adroit-hammer</td><td>1</td><td>47%</td><td class="kdp-row">62%</td></tr>
-                            <tr><td>adroit-hammer</td><td>8</td><td>41%</td><td class="kdp-row">63%</td></tr>
-                            <tr><td>adroit-relocate</td><td>1</td><td>35%</td><td class="kdp-row">65%</td></tr>
-                            <tr><td>adroit-relocate</td><td>8</td><td>64%</td><td class="kdp-row">71%</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Real-world hardware experiments -->
-    <div class="row">
-        <div class="col-md-12">
-            <h2>Real-world hardware experiments</h2>
-        </div>
-        <div class="col-md-8 col-md-offset-2 table-scroll">
-            <table class="result-table">
-                <caption>TABLE VII: Real-world closed-loop results on a Crazyflie and an SO-100 arm. Setup: Diffuser (<i>K</i>=64, <i>T</i>=20); KDP (<i>K</i>=64).</caption>
+                    </table></div></div></div>
+        <div class="results-panel" id="panel-hardware"><h3 class="panel-title">Real-world closed-loop control</h3><div class="hardware-results"><div class="table-scroll" role="region" aria-labelledby="table-caption-7" tabindex="0"><table class="result-table">
+                <caption id="table-caption-7">Table 7. Real-world closed-loop results on a Crazyflie and an SO-100 arm. Diffuser: K = 64, T = 20; KDP: K = 64. Planner and E2E p50 latency are in milliseconds.</caption>
                 <thead>
                     <tr>
-                        <th>Domain</th>
-                        <th>Method</th>
-                        <th>Succ. (%)</th>
-                        <th>TTS (s)</th>
-                        <th>Replan (Hz)</th>
-                        <th>Planner p50</th>
-                        <th>E2E p50</th>
+                        <th scope="col">Domain</th>
+                        <th scope="col">Method</th>
+                        <th scope="col">Succ. (%)</th>
+                        <th scope="col">TTS (s)</th>
+                        <th scope="col">Replan (Hz)</th>
+                        <th scope="col">Planner p50</th>
+                        <th scope="col">E2E p50</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr><td>Navigation</td><td>Diffuser</td><td>92</td><td>12.5</td><td>4.1</td><td>242</td><td>312</td></tr>
-                    <tr class="kdp-row"><td>Navigation</td><td><img src="key.png" class="key-icon"> <b>KDP</b></td><td><b>94</b></td><td><b>12.0</b></td><td><b>38</b></td><td><b>8</b></td><td><b>26</b></td></tr>
-                    <tr class="rule-above"><td>Manipulation</td><td>Diffuser</td><td>88</td><td>35</td><td>3</td><td>311</td><td>410</td></tr>
-                    <tr class="kdp-row"><td>Manipulation</td><td><img src="key.png" class="key-icon"> <b>KDP</b></td><td><b>90</b></td><td><b>32</b></td><td><b>17</b></td><td><b>9</b></td><td><b>47</b></td></tr>
+                    <tr><th scope="row">Navigation</th><td>Diffuser</td><td>92</td><td>12.5</td><td>4.1</td><td>242</td><td>312</td></tr>
+                    <tr class="kdp-row"><th scope="row">Navigation</th><td> <b>KDP</b></td><td><b>94</b></td><td><b>12.0</b></td><td><b>38</b></td><td><b>8</b></td><td><b>26</b></td></tr>
+                    <tr class="rule-above"><th scope="row">Manipulation</th><td>Diffuser</td><td>88</td><td>35</td><td>3</td><td>311</td><td>410</td></tr>
+                    <tr class="kdp-row"><th scope="row">Manipulation</th><td> <b>KDP</b></td><td><b>90</b></td><td><b>32</b></td><td><b>17</b></td><td><b>9</b></td><td><b>47</b></td></tr>
                 </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div class="row">
-        <div class="col-md-12">
-            <hr>
-            <h1>Qualitative Results</h1>
-        </div>
-    </div>
-
-    <!-- Simulated benchmark results -->
-    <div class="row">
-        <div class="col-md-12">
-            <h2>Simulated benchmark results</h2>
-        </div>
-        <div class="col-md-4 col-xs-4 text-center" style="margin-bottom: 15px;">
-            <video width="100%" controls autoplay muted loop playsinline>
-                <source src="halfcheetah.mp4" type="video/mp4">
-            </video>
-        </div>
-        <div class="col-md-4 col-xs-4 text-center" style="margin-bottom: 15px;">
-            <video width="100%" controls autoplay muted loop playsinline>
-                <source src="hopper.mp4" type="video/mp4">
-            </video>
-        </div>
-        <div class="col-md-4 col-xs-4 text-center" style="margin-bottom: 15px;">
-            <video width="100%" controls autoplay muted loop playsinline>
-                <source src="walker.mp4" type="video/mp4">
-            </video>
-        </div>
-    </div>
-    <div class="row" style="margin-top: 20px;">
-        <div class="col-md-3 col-xs-6 text-center" style="margin-bottom: 15px;">
-            <video width="100%" controls autoplay muted loop playsinline>
-                <source src="1.mp4" type="video/mp4">
-            </video>
-        </div>
-        <div class="col-md-3 col-xs-6 text-center" style="margin-bottom: 15px;">
-            <video width="100%" controls autoplay muted loop playsinline>
-                <source src="2.mp4" type="video/mp4">
-            </video>
-        </div>
-        <div class="col-md-3 col-xs-6 text-center" style="margin-bottom: 15px;">
-            <video width="100%" controls autoplay muted loop playsinline>
-                <source src="3.mp4" type="video/mp4">
-            </video>
-        </div>
-        <div class="col-md-3 col-xs-6 text-center" style="margin-bottom: 15px;">
-            <video width="100%" controls autoplay muted loop playsinline>
-                <source src="4.mp4" type="video/mp4">
-            </video>
-        </div>
-    </div>
-
-    <!-- Real-world hardware results -->
-    <div class="row" style="margin-top: 30px;">
-        <div class="col-md-12">
-            <h2>Real-world hardware results</h2>
-        </div>
-        <div class="col-md-4 col-xs-12 text-center" style="margin-bottom: 15px;">
-            <video width="100%" controls autoplay muted loop playsinline>
-                <source src="nav1_web.mp4" type="video/mp4">
-            </video>
-        </div>
-        <div class="col-md-4 col-xs-12 text-center" style="margin-bottom: 15px;">
-            <video width="100%" controls autoplay muted loop playsinline>
-                <source src="nav2_web.mp4" type="video/mp4">
-            </video>
-        </div>
-        <div class="col-md-4 col-xs-12 text-center" style="margin-bottom: 15px;">
-            <video width="100%" controls autoplay muted loop playsinline>
-                <source src="manipulation_web.mp4" type="video/mp4">
-            </video>
-        </div>
-    </div>
-
-</div>
-
-<footer style="margin-top: 60px; padding: 20px 0; border-top: 1px solid #eee;">
-  <div class="container">
-    <div class="row">
-      <div class="col-md-8 col-md-offset-2 text-center">
-        <p style="color: #999; font-size: 13px;">
-          Website template partly borrowed from <a href="https://colinqiyangli.github.io/qc/index.html">QC</a> and <a href="https://github.com/nerfies/nerfies.github.io">NeRFies</a>.
-        </p>
-      </div>
-    </div>
+            </table></div><p class="table-note"><strong>Succ.</strong> Success rate<br><strong>TTS</strong> Median time-to-success over successful trials<br><strong>Replan</strong> Achieved replanning frequency<br><strong>p50</strong> Median latency</p></div></div>
+      </section>
+      <section class="paper-section" id="experiments" aria-labelledby="experiments-title">
+        <div class="section-heading"><span class="section-number">04</span><h2 id="experiments-title">Experiments</h2><span class="section-note">Select a video to play</span></div>
+        <h3>Locomotion</h3><div class="video-grid three-columns"><figure class="video-figure"><video controls muted loop playsinline preload="none" poster="assets/posters/halfcheetah.jpg" aria-label="HalfCheetah"><source src="halfcheetah.mp4" type="video/mp4"><a href="halfcheetah.mp4">Download the halfcheetah video</a>.</video><figcaption><span>HalfCheetah</span><span class="video-note"></span></figcaption></figure><figure class="video-figure"><video controls muted loop playsinline preload="none" poster="assets/posters/hopper.jpg" aria-label="Hopper"><source src="hopper.mp4" type="video/mp4"><a href="hopper.mp4">Download the hopper video</a>.</video><figcaption><span>Hopper</span><span class="video-note"></span></figcaption></figure><figure class="video-figure"><video controls muted loop playsinline preload="none" poster="assets/posters/walker.jpg" aria-label="Walker2D"><source src="walker.mp4" type="video/mp4"><a href="walker.mp4">Download the walker2d video</a>.</video><figcaption><span>Walker2D</span><span class="video-note"></span></figcaption></figure></div>
+        <h3>Navigation &amp; dexterous manipulation</h3><div class="video-grid four-columns"><figure class="video-figure"><video controls muted loop playsinline preload="none" poster="assets/posters/1.jpg" aria-label="Maze navigation"><source src="1.mp4" type="video/mp4"><a href="1.mp4">Download the maze navigation video</a>.</video><figcaption><span>Maze navigation</span><span class="video-note"></span></figcaption></figure><figure class="video-figure"><video controls muted loop playsinline preload="none" poster="assets/posters/2.jpg" aria-label="Hammer"><source src="2.mp4" type="video/mp4"><a href="2.mp4">Download the hammer video</a>.</video><figcaption><span>Hammer</span><span class="video-note"></span></figcaption></figure><figure class="video-figure"><video controls muted loop playsinline preload="none" poster="assets/posters/3.jpg" aria-label="Pen"><source src="3.mp4" type="video/mp4"><a href="3.mp4">Download the pen video</a>.</video><figcaption><span>Pen</span><span class="video-note"></span></figcaption></figure><figure class="video-figure"><video controls muted loop playsinline preload="none" poster="assets/posters/4.jpg" aria-label="Door"><source src="4.mp4" type="video/mp4"><a href="4.mp4">Download the door video</a>.</video><figcaption><span>Door</span><span class="video-note"></span></figcaption></figure></div>
+        <h3>Real-world hardware</h3><div class="video-grid three-columns hardware-grid"><figure class="video-figure"><video controls muted loop playsinline preload="none" poster="assets/posters/nav1_web.jpg" aria-label="Navigation · 01"><source src="nav1_web.mp4" type="video/mp4"><a href="nav1_web.mp4">Download the navigation · 01 video</a>.</video><figcaption><span>Navigation · 01</span><span class="video-note">Crazyflie</span></figcaption></figure><figure class="video-figure"><video controls muted loop playsinline preload="none" poster="assets/posters/nav2_web.jpg" aria-label="Navigation · 02"><source src="nav2_web.mp4" type="video/mp4"><a href="nav2_web.mp4">Download the navigation · 02 video</a>.</video><figcaption><span>Navigation · 02</span><span class="video-note">Crazyflie</span></figcaption></figure><figure class="video-figure"><video controls muted loop playsinline preload="none" poster="assets/posters/manipulation_web.jpg" aria-label="Manipulation"><source src="manipulation_web.mp4" type="video/mp4"><a href="manipulation_web.mp4">Download the manipulation video</a>.</video><figcaption><span>Manipulation</span><span class="video-note">SO-100 arm</span></figcaption></figure></div>
+      </section>
+      <section class="paper-section citation-section" id="citation" aria-labelledby="citation-title">
+        <div class="section-heading"><span class="section-number">05</span><h2 id="citation-title">Citation</h2><button type="button" id="copy-citation" hidden>Copy BibTeX <span aria-hidden="true">↗</span></button></div>
+        <pre tabindex="0" aria-label="BibTeX citation"><code id="bibtex">@misc{puthumanaillam_keyed_drift_fields,
+  title = {Amortizing Trajectory Diffusion with Keyed Drift Fields},
+  author = {Puthumanaillam, Gokul and Ornik, Melkior},
+  howpublished = {\url{https://keyed-drifting.github.io/}}
+}</code></pre><p class="copy-status" role="status" id="copy-status"></p>
+      </section>
+    </main>
+    <footer class="site-footer"><p>Gokul Puthumanaillam &amp; Melkior Ornik · University of Illinois Urbana-Champaign</p><a href="#top">Back to top ↑</a><p class="credits">Original page acknowledgments: <a href="https://colinqiyangli.github.io/qc/index.html">QC</a> and <a href="https://github.com/nerfies/nerfies.github.io">NeRFies</a>.</p></footer>
   </div>
-</footer>
-
 </body>
 </html>

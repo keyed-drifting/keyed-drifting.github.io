@@ -1,0 +1,50 @@
+% Verbatim algorithm content from the paper source, matching alg1.png and alg2.png.
+% Do not edit wording, punctuation, notation, or steps independently of the paper.
+\newcommand{\xgen}{\ensuremath{\textcolor{gencolor}{\mathbf{x}}}}
+\newcommand{\ypos}{\ensuremath{\textcolor{poscolor}{\mathbf{y}^{+}}}}
+\newcommand{\yneg}{\ensuremath{\textcolor{negcolor}{\mathbf{y}^{-}}}}
+\newcommand{\kkey}{\ensuremath{\textcolor{keycolor}{\kappa}}}
+\newcommand{\dkey}{\ensuremath{\textcolor{keycolor}{d_{\kappa}}}}
+\newcommand{\Wpos}{\ensuremath{\textcolor{poscolor}{W^{+}}}}
+\newcommand{\Wneg}{\ensuremath{\textcolor{negcolor}{W^{-}}}}
+\newcommand{\mupos}{\ensuremath{\textcolor{poscolor}{\mu^{+}}}}
+\newcommand{\muneg}{\ensuremath{\textcolor{negcolor}{\mu^{-}}}}
+
+\caption{Keyed drifting policy training (one SGD step)}
+\begin{algorithmic}[1]
+\Require Dataset minibatch \(\{\ypos_i\}_{i=1}^B\); key map \(\kkey\); generator \(g_\psi\);
+temperatures \(\{\tau_m\}_{m=1}^M\); clamp operator \(\mathcal{C}\); clamp mask \(M\);
+weights \(\lambda_a,\lambda_s\).
+
+\State \(c_i \gets \kkey(\ypos_i)\), sample \(z_i \sim \mathcal{N}(0,I)\).
+\State \(\xgen_i \gets \mathcal{C}_{c_i}\!\big(g_\psi(z_i,c_i)\big)\).
+\State \(\yneg_j \gets \xgen_j\) and mask self-negatives (\(j=i\)) in repulsion weights.
+
+\State \(V_i \gets 0\) for all \(i\).
+\For{$m=1$ to $M$}
+  \State \(\Wpos_{ij} \gets \mathrm{softmax}\!\big(-\dkey(\xgen_i,\ypos_j)/\tau_m\big)\).
+  \State \(\Wneg_{ij} \gets \mathrm{softmax}\!\big(-\dkey(\xgen_i,\yneg_j)/\tau_m\big)\).
+  \State \(\mupos_i \gets \sum_j \Wpos_{ij}\ypos_j,\quad \muneg_i \gets \sum_j \Wneg_{ij}\yneg_j\).
+  \State \(V_i \gets V_i + \frac{1}{M}\big(\mupos_i - \muneg_i\big)\).
+\EndFor
+\State \(V_i \gets M \odot V_i\). // constraint-aware drift
+
+\State \(\widetilde{x}_i \gets \mathcal{C}_{c_i}\!\big(\mathrm{sg}(\xgen_i + V_i)\big)\).
+\State \(\Delta^s_{i,t} \gets \xgen_i[t,0{:}d_s]-\widetilde{x}_i[t,0{:}d_s]\)
+\State \(\Delta^a_{i,t} \gets \xgen_i[t,d_s{:}D]-\widetilde{x}_i[t,d_s{:}D]\)
+\State \(\mathcal{L} \gets \sum_{i,t}\Big(\lambda_s\lVert \Delta^s_{i,t}\rVert_2^2 + \lambda_a\lVert \Delta^a_{i,t}\rVert_2^2\Big)\)
+\State Update \(\psi\) by SGD on \(\mathcal{L}\).
+\end{algorithmic}
+
+\caption{Receding-horizon planning with KDP}
+\begin{algorithmic}[1]
+\Require Current context \(c\); generator \(g_\psi\); number of candidates \(K\); optional scorer \(J_\phi\).
+\State Sample \(z_1,\dots,z_K \sim \mathcal{N}(0,I)\).
+\State Generate candidates: \(\hat{x}^{(k)} \gets \mathcal{C}_c(g_\psi(z_k,c))\) for \(k=1,\dots,K\).
+\If{$J_\phi$ is available}
+    \State Select \(\hat{x}^{*} \gets \arg\max_k J_\phi(\hat{x}^{(k)},c)\).
+\Else
+    \State Select \(\hat{x}^{*} \gets \hat{x}^{(1)}\).
+\EndIf
+\State Execute \(a \gets \hat{x}^{*}[0,d_s{:}D]\) and repeat at the next control cycle.
+\end{algorithmic}
